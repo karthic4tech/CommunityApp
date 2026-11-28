@@ -1,0 +1,319 @@
+import { canonicalServiceCategoryPath, isIndexablePublicListing } from '../scripts/seo-indexability.mjs';
+import { buildSitemapXml } from '../scripts/sitemap-builder.mjs';
+import { ADDITIONAL_SEO_PATHS, SITEMAP_URLS } from '../scripts/sitemap-urls.mjs';
+
+const SITE_ORIGIN = 'https://cdm360.in';
+const PAGE_SIZE = 500;
+const SITEMAP_PAGE_SIZE = 50_000;
+const MAX_PUBLIC_ROWS = 100_000;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LISTING_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-f0-9]{8}$/;
+const STATIC_PATHS = [
+  ...SITEMAP_URLS.map((url) => new URL(url).pathname),
+  ...ADDITIONAL_SEO_PATHS,
+];
+
+function response(body, status, contentType = 'text/plain; charset=utf-8') {
+  return new Response(body, {
+    status,
+    headers: {
+      'Content-Type': contentType,
+      'Cache-Control': 'no-store, max-age=0',
+      'CDN-Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+    },
+  });
+}
+
+function dependencies(env) {
+  const url = typeof env.SUPABASE_URL === 'string' ? env.SUPABASE_URL.replace(/\/+$/, '') : '';
+  const key = typeof env.SUPABASE_ANON_KEY === 'string' ? env.SUPABASE_ANON_KEY : '';
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) || !key) {
+    throw new Error('SEO gateway configuration is unavailable.');
+  }
+  return { url, key };
+}
+
+async function fetchRows(env, table, params) {
+  const { url, key } = dependencies(env);
+  const rows = [];
+  for (let offset = 0; offset < MAX_PUBLIC_ROWS; offset += PAGE_SIZE) {
+    const query = new URLSearchParams(params);
+    query.set('limit', String(PAGE_SIZE));
+    query.set('offset', String(offset));
+    const result = await fetch(`${url}/rest/v1/${table}?${query}`, {
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        Accept: 'application/json',
+        'Cache-Control': 'no-store',
+        Range: `${offset}-${offset + PAGE_SIZE - 1}`,
+      },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!result.ok) throw new Error(`Public inventory query failed (${result.status}).`);
+    const page = await result.json();
+    if (!Array.isArray(page)) throw new Error('Public inventory response was invalid.');
+    if (rows.length + page.length > MAX_PUBLIC_ROWS) throw new Error('Public inventory exceeds the configured row bound.');
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+  throw new Error('Public inventory exceeds the configured row bound.');
+}
+
+async function publishedRowsByIds(env, ids) {
+  const validIds = [...new Set(ids)].filter((id) => UUID_PATTERN.test(id));
+  if (!validIds.length) return [];
+  const query = new URLSearchParams({
+    select: 'id,slug,status,updated_at,service_providers!inner(verification_status),service_categories!inner(is_active)',
+    id: `in.(${validIds.join(',')})`,
+    status: 'eq.published',
+    'service_providers.verification_status': 'eq.verified',
+    'service_categories.is_active': 'eq.true',
+  });
+  const { url, key } = dependencies(env);
+  const result = await fetch(`${url}/rest/v1/service_listings?${query}`, {
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Accept: 'application/json',
+      'Cache-Control': 'no-store',
+    },
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!result.ok) throw new Error(`Publication check failed (${result.status}).`);
+  const data = await result.json();
+  if (!Array.isArray(data)) throw new Error('Publication check response was invalid.');
+  return data;
+}
+
+function inventoryOptions() {
+  return {
+    select: 'id,parent_id,slug,name_en,name_ta,updated_at',
+    is_active: 'eq.true',
+    order: 'slug.asc,id.asc',
+  };
+}
+
+function listingOptions() {
+  return {
+    select: 'id,slug,category_id,title,description,published_at,updated_at,service_categories!inner(is_active),service_providers!inner(verification_status,display_name)',
+    status: 'eq.published',
+    'service_categories.is_active': 'eq.true',
+    'service_providers.verification_status': 'eq.verified',
+    slug: 'not.is.null',
+    order: 'slug.asc,id.asc',
+  };
+}
+
+function newest(left, right) {
+  if (!right) return left ?? null;
+  if (!left) return right;
+  return Date.parse(right) > Date.parse(left) ? right : left;
+}
+
+async function generateSitemapEntries(env) {
+  const [categories, listings] = await Promise.all([
+    fetchRows(env, 'service_categories', inventoryOptions()),
+    fetchRows(env, 'service_listings', listingOptions()),
+  ]);
+  const categoryById = new Map(categories.map((category) => [category.id, category]));
+  const listingCount = new Map();
+  const categoryLastmod = new Map();
+  const listingEntries = [];
+
+  for (const listing of listings) {
+    if (!isIndexablePublicListing(listing) || !LISTING_SLUG_PATTERN.test(listing.slug ?? '')) continue;
+    listingEntries.push({
+      path: `/services/${listing.slug}`,
+      lastmod: listing.updated_at ?? listing.published_at ?? null,
+    });
+
+    let current = categoryById.get(listing.category_id);
+    const visited = new Set();
+    while (current && !visited.has(current.id)) {
+      listingCount.set(current.id, (listingCount.get(current.id) ?? 0) + 1);
+      categoryLastmod.set(
+        current.id,
+        newest(categoryLastmod.get(current.id) ?? current.updated_at, listing.updated_at ?? listing.published_at),
+      );
+      visited.add(current.id);
+      current = current.parent_id ? categoryById.get(current.parent_id) : undefined;
+    }
+  }
+
+  const categoryEntries = [];
+  for (const category of categories) {
+    if ((listingCount.get(category.id) ?? 0) < 1) continue;
+    const parent = category.parent_id ? categoryById.get(category.parent_id) : undefined;
+    const path = canonicalServiceCategoryPath(category, parent);
+    if (path) categoryEntries.push({ path, lastmod: categoryLastmod.get(category.id) ?? category.updated_at ?? null });
+  }
+
+  return [
+    ...STATIC_PATHS.map((path) => ({ path })),
+    ...categoryEntries,
+    ...listingEntries,
+  ];
+}
+
+function sitemapIndexXml(pageCount) {
+  const entries = Array.from({ length: pageCount }, (_, index) =>
+    `  <sitemap><loc>${SITE_ORIGIN}/sitemap-${index + 1}.xml</loc></sitemap>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</sitemapindex>\n`;
+}
+
+async function serveSitemap(request, env, path) {
+  try {
+    const entries = await generateSitemapEntries(env);
+    const pageCount = Math.max(1, Math.ceil(entries.length / SITEMAP_PAGE_SIZE));
+    if (path === '/sitemap.xml') {
+      if (pageCount === 1) return response(buildSitemapXml(entries), 200, 'application/xml; charset=utf-8');
+      return response(sitemapIndexXml(pageCount), 200, 'application/xml; charset=utf-8');
+    }
+
+    const match = /^\/sitemap-(\d+)\.xml$/.exec(path);
+    if (!match) return response('Not found.', 404);
+    const page = Number(match[1]);
+    if (!Number.isSafeInteger(page) || page < 1 || page > pageCount) return response('Not found.', 404);
+    const start = (page - 1) * SITEMAP_PAGE_SIZE;
+    return response(buildSitemapXml(entries.slice(start, start + SITEMAP_PAGE_SIZE)), 200, 'application/xml; charset=utf-8');
+  } catch {
+    console.error('seo-sitemap-failed');
+    return response('Sitemap temporarily unavailable.', 503);
+  }
+}
+
+function normalizedPath(pathname) {
+  try {
+    return `/${pathname.split('/').filter(Boolean).map((segment) => decodeURIComponent(segment)).join('/')}`;
+  } catch {
+    return null;
+  }
+}
+
+function detailRoute(path) {
+  const segments = path.split('/').filter(Boolean);
+  if (segments.length === 3 && segments[0] === 'services' && segments[2] === 'index.html') {
+    segments.pop();
+  }
+  if (segments.length === 2 && segments[0] === 'services' && LISTING_SLUG_PATTERN.test(segments[1])) {
+    return { column: 'slug', value: segments[1] };
+  }
+  if (segments.length === 2 && segments[0] === 'providers' && UUID_PATTERN.test(segments[1])) {
+    return { column: 'id', value: segments[1] };
+  }
+  return null;
+}
+
+async function publishedDetail(env, route) {
+  const query = new URLSearchParams({
+    select: 'id,slug,status,service_providers!inner(verification_status),service_categories!inner(is_active)',
+    [route.column]: `eq.${route.value}`,
+    status: 'eq.published',
+    'service_providers.verification_status': 'eq.verified',
+    'service_categories.is_active': 'eq.true',
+    limit: '1',
+  });
+  const { url, key } = dependencies(env);
+  const result = await fetch(`${url}/rest/v1/service_listings?${query}`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json', 'Cache-Control': 'no-store' },
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!result.ok) throw new Error(`Publication check failed (${result.status}).`);
+  const rows = await result.json();
+  if (!Array.isArray(rows)) throw new Error('Publication check response was invalid.');
+  return rows[0] ?? null;
+}
+
+function collectListingIds(value, output = new Set()) {
+  if (Array.isArray(value)) {
+    for (const item of value) collectListingIds(item, output);
+    return output;
+  }
+  if (!value || typeof value !== 'object') return output;
+
+  if (typeof value.id === 'string' && UUID_PATTERN.test(value.id)
+    && value.status === 'published' && typeof value.slug === 'string'
+    && value.service_providers && typeof value.service_providers === 'object') {
+    output.add(value.id);
+  }
+  if (typeof value.listingId === 'string' && UUID_PATTERN.test(value.listingId)) output.add(value.listingId);
+  for (const nested of Object.values(value)) collectListingIds(nested, output);
+  return output;
+}
+
+function listingState(html) {
+  const match = /<script\b(?=[^>]*\bid=["']ng-state["'])(?=[^>]*\btype=["']application\/json["'])[^>]*>([\s\S]*?)<\/script>/i.exec(html);
+  if (!match) return { ids: [], foundState: false, valid: true };
+  try {
+    const state = JSON.parse(match[1]);
+    return { ids: [...collectListingIds(state)], foundState: true, valid: true };
+  } catch {
+    return { ids: [], foundState: true, valid: false };
+  }
+}
+
+async function validateRenderedHtml(env, request, responseFromAssets, path) {
+  const contentType = responseFromAssets.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('text/html')) return responseFromAssets;
+
+  const html = await responseFromAssets.text();
+  const parsed = listingState(html);
+  const route = detailRoute(path);
+  const listingLinkPresent = /href=["']\/services\/[a-z0-9-]+-[a-f0-9]{8}(?:[/?#"])/i.test(html)
+    || /href=["']\/providers\/[0-9a-f]{8}-[0-9a-f-]{27}(?:[/?#"])/i.test(html);
+  if (!parsed.valid || (listingLinkPresent && !parsed.foundState)) {
+    return response('Page data could not be safely verified.', 503);
+  }
+
+  try {
+    if (route) {
+      const published = await publishedDetail(env, route);
+      if (!published) return response('Not found.', 404);
+      if (parsed.ids.length && !parsed.ids.includes(published.id)) return response('Page content is being refreshed.', 503);
+    }
+
+    if (parsed.ids.length) {
+      const currentlyPublished = await publishedRowsByIds(env, parsed.ids);
+      const ids = new Set(currentlyPublished.map((listing) => listing.id));
+      if (parsed.ids.some((id) => !ids.has(id))) {
+        return route ? response('Not found.', 404) : response('Page content is being refreshed.', 503);
+      }
+    }
+  } catch {
+    console.error('seo-publication-check-failed');
+    return response('Page temporarily unavailable.', 503);
+  }
+
+  const headers = new Headers(responseFromAssets.headers);
+  headers.set('Cache-Control', 'no-store, max-age=0');
+  headers.set('CDN-Cache-Control', 'no-store');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  return new Response(request.method === 'HEAD' ? null : html, {
+    status: responseFromAssets.status,
+    statusText: responseFromAssets.statusText,
+    headers,
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = normalizedPath(url.pathname);
+    if (!path) return response('Bad request.', 400);
+    if (path === '/sitemap.xml' || /^\/sitemap-\d+\.xml$/.test(path)) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed.', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      return serveSitemap(request, env, path);
+    }
+
+    const assets = env.ASSETS;
+    if (!assets || typeof assets.fetch !== 'function') return response('Static assets are unavailable.', 503);
+    const assetResponse = await assets.fetch(request);
+    return validateRenderedHtml(env, request, assetResponse, path);
+  },
+};

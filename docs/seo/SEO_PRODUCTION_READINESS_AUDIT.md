@@ -7,18 +7,18 @@
 
 ## Verdict
 
-**Not ready for full release.** Automatic content refresh is not wired, and the current static deployment cannot guarantee immediate takedown of content already in prerendered HTML or CDN cache. The local duplicate-title issue was not a genuine duplicate listing: the records are two independently published/verified providers (Viji and Satheesh), with separate provider/listing IDs, descriptions, public contact records and temple-street locations. The local implementation now keeps both indexable and builds provider/location-qualified SEO titles. This metadata improvement is local-only and has not been deployed.
+**Not ready for production.** A local Cloudflare Worker gateway now provides request-time sitemap generation and fails closed on stale listing HTML, but it has not been deployed or tested against the production Cloudflare route. Direct Supabase Storage URLs remain outside the Worker’s control, and there is no operational admin dashboard/retry queue. The local duplicate-title issue was not a genuine duplicate listing: the records are two independently published/verified providers (Viji and Satheesh), with separate provider/listing IDs, descriptions, public contact records and temple-street locations. The local implementation keeps both indexable and builds provider/location-qualified SEO titles. These corrections remain undeployed.
 
-The most important operational gap is static-host freshness: no configured CI/CD workflow, build hook, scheduled job, publication webhook, or protected deploy credential exists in the repository. Business approval, update, unpublish, deletion, category change, or tourism publishing will not refresh Cloudflare assets automatically. Unpublished content can remain in deployed static HTML until the next build/deployment and cache invalidation. Do not rely on database unpublishing alone for urgent takedowns.
+The local Wrangler configuration now runs `workers/seo-gateway.mjs` before static assets. Sitemap requests read the current public/RLS-filtered Supabase inventory without caching. HTML requests inspect prerendered Angular state and verify embedded listing IDs against current publication eligibility before returning the body; listing detail routes also get an explicit live check and return 404 when absent. A stale aggregate page containing a removed listing fails closed with 503. This is local code, not proof of a deployed edge guard. No CI/CD workflow, deployment credential, publication outbox, or admin operational status panel exists.
 
 ## Repository and deployment findings
 
 - Angular 21 standalone app, lazy routes, SSR/prerender and hydration are already configured.
-- Cloudflare deploys `dist/community-app/browser` as static assets via `wrangler.jsonc`; it uses SPA not-found handling, not an HTTP 404 origin.
+- Repository target is Cloudflare Workers Static Assets (`wrangler.jsonc`); it is not independently verified as the live account/route. The config now names the Worker entry point and `ASSETS` binding with `run_worker_first`; the SPA asset fallback remains behind the Worker.
 - `package.json` builds the prerender, sitemap and generated SEO registries at build time with anonymous Supabase public reads.
 - No GitHub Actions, Cloudflare build hook, SEO-related scheduled job, or SEO Edge Function was found. Existing Edge Functions handle unrelated admin/import/search workflows.
 - No `pg_cron`, `pg_net`, publication outbox/queue, database HTTP trigger, or SEO-specific migration was found. The existing RLS migration gates live anonymous reads by listing `published`, provider `verified`, category/location active, and contact `is_public`.
-- No production-facing sitemap API, server cache, or request-time SSR service exists. No new SEO table/RPC, dependency, or credential was added.
+- A local Worker sitemap/HTML gate was added, but no live deployment, route binding, cache rule or production secret binding was verified. Dynamic sitemap is intentionally uncached so changes take effect on the next request; it is not a full SSR service.
 - The root and public directory data use existing Supabase public/RLS-filtered reads. The local generator filters active categories, published listings, verified providers and routable slugs.
 - Unknown routes are still served by the Cloudflare SPA fallback as HTTP 200. A legacy category alias returns 200 with a nested canonical, not an HTTP 301.
 
@@ -34,7 +34,7 @@ The most important operational gap is static-host freshness: no configured CI/CD
 
 I did not add an unattended production deploy schedule: no CI/deploy credentials or existing release pipeline were present, and the prior scope prohibits automatic production deployment without approval. A private build trigger plus deploy/cache invalidation is a required infrastructure follow-up. See [`SEO_SITEMAP_AUTOMATION.md`](SEO_SITEMAP_AUTOMATION.md).
 
-**Required follow-up architecture (not implemented):** add a durable, idempotent publication-change outbox/queue in Supabase with triggers limited to SEO-relevant columns/statuses; a secured worker drains/batches with a debounce and bounded retries; one deployment workflow runs the normal build, publishes static assets, purges the corresponding Cloudflare URL cache, and only then records the successful generation/version. Use a private signed dispatch or platform-native deployment hook, never a public business/admin mutation endpoint. Configure the host’s deployment token and Supabase service credential only in the selected CI/Edge secret store. Add lock/lease recovery and failure alerting. The owner must choose and provision the trusted deployment runner and secrets before these pieces can be safely wired.
+**Automation choice:** with the Worker deployed, sitemap freshness is request-time; a listing publish/edit/unpublish does not require a build, event queue, or cache purge for `/sitemap.xml`. HTML freshness is not regenerated: the Worker checks published IDs and fails closed instead of returning stale listing-containing prerendered HTML. Therefore a removed listing route returns 404; an aggregate stale page returns 503 until regenerated. Adding a durable outbox/build/purge workflow is optional for recovering normal HTML freshness and would need owner-approved CI credentials, secrets, retries, and operational visibility. It is not implemented here.
 
 ## Sitemap verification
 
@@ -93,12 +93,13 @@ No external Schema.org Validator or Google Rich Results Test was run. Syntactic 
 - **Residual risk:** static prerendering is a snapshot; unpublishing is not immediate until redeploy/cache invalidation. This is not an RLS bypass, but it is an operational takedown delay.
 - Parsed Angular TransferState from all 74 local prerendered HTML documents: 74 valid state payloads, no state keys matching auth/session/token/profile/user/customer/enquiry/booking/submission. Public service records do carry selected listing fields and contacts explicitly flagged public; after unpublishing, previously deployed HTML can retain them until hosting invalidation. The audit did not classify the real-world identity of every published contact.
 
-### Unpublished-content protection status — **NOT COMPLETE / release blocker**
+### Unpublished-content protection status — **PARTIAL / release blocker**
 
 - Existing anonymous RLS policies stop subsequent PostgREST listing reads when listing status is not `published`, provider verification is not `verified`, category/location is inactive, or a contact is not public. This is database-source protection, not proof that all search paths or already-deployed HTML are immediately revoked.
-- Static listing HTML can contain public listing fields, structured data and Angular TransferState. The current SPA fallback returns HTML `200` for removed/unknown paths. No request-time Worker publication guard or purge control is configured in the repository.
-- This run did not test a real unpublish/delete against deployed requests, CDN cache, disabled-JavaScript requests, search/API or structured data after removal. Do not claim these exposures are closed.
-- Immediate protection requires a host-side request-time publication check on HTML/routes and sitemap, or a coordinated edge denylist plus purge workflow. Purging old static URLs alone is insufficient while fallback or public API paths can still reveal the record.
+- Local Worker gates static HTML and listing-detail routes before returning prerendered content; unpublished/inaccessible detail is 404, a stale aggregate HTML snapshot is 503, and a failed status check is 503. It sets `no-store` response headers. These are unit/local-worker checks only, not production verification.
+- The media bucket `cdm360-public-media` is configured public by the existing migration. Direct Supabase Storage URLs bypass this Worker and can remain accessible after a listing is unpublished unless the object is removed or the storage design is changed. This mandatory direct-asset takedown requirement is **not solved**.
+- Public PostgREST/RLS reads are still client-accessible by application design; they stop returning nonpublished listing rows, but do not revoke already downloaded data or public bucket objects.
+- External search-engine caches cannot be removed instantaneously. Production must verify Worker routing ahead of all static HTML/cache paths, test stale CDN responses and JS-disabled requests, and establish an approved asset-removal/retention policy.
 
 ## Performance results
 
@@ -119,7 +120,7 @@ One unauthenticated Node `fetch` sample per production route (Cloudflare cache H
 
 These timings are single network observations, not LCP, CLS, INP, Lighthouse, or reproducible lab scores. Final build initial bundle is **981.25 kB raw / 198.43 kB estimated transfer**, over the 550 kB warning budget. The initial CSS output is mainly Bootstrap 5 (`232,111` source bytes), Bootstrap Icons (`87,008`), and global app styles (`18,660`); initial JS is Angular/application/shared dependencies. Lazy feature routes remain split. Component style warnings are from `tourism.component.scss` (~24.3 kB source), `home-beta.component.scss` (~24.9 kB), `community-hub.component.scss` (~13.6 kB), `account.component.scss` (~15.8 kB), `services.component.scss` (~13.6 kB), and the named inline component styles in the build output. Threshold is 12 kB warning/24 kB error. No component style extraction/refactor was made because it is unrelated/risky without visual E2E coverage.
 
-The installed runtime is Node **26.13.1**, which `ng version` explicitly reports as **unsupported by Angular 21**. `DEP0205` (`module.register()` deprecated) appears during this unsupported runtime build; Angular packages use the module registration path. Added `.nvmrc` targeting Node 24, an Angular-supported LTS line, but Node 24 is unavailable here, so warning removal and a Node-24 rebuild are **not verified**. The bundle budget warnings are genuine measured output, not the deprecation warning.
+The installed system runtime is Node **26.13.1**, unsupported by Angular 21. Node **24.22.3** was fetched ephemerally via `npm exec` and used for the latest full unit test suite, sitemap/Worker tests, build and Wrangler dry-run. The Node 24 build completed; bundle/style budget warnings remain.
 
 ## Original master-scope status
 
@@ -132,7 +133,7 @@ The installed runtime is Node **26.13.1**, which `ng version` explicitly reports
 | Category SEO | **Partially completed** | Existing category routes canonicalized and indexability uses eligible listing inventory. No every-category × locality pages or exhaustive editorials. |
 | Business-profile SEO | **Partially completed** | Business directory links to public service listings; no separate stable business profile route or provider slug model. |
 | Tamil/English SEO | **Partially completed** | `ta-IN`/`en-IN` metadata and same-URL localized content. No independent locale URLs/hreflang. |
-| Dynamic sitemap | **Partially completed** | Generated at build from public inventory and guides. No event/schedule/CI deployment hook; local output is 53 URLs but changes are not deployed. |
+| Dynamic sitemap | **Implemented locally / not deployed** | Worker generates on demand from current RLS-filtered inventory and approved static paths; local live query returned 53 unique URLs. Requires Worker secrets/route configuration and production verification. |
 | Admin SEO management | **Not implemented** | No `/admin/seo`, title/description editor, audit metrics, or protected regeneration action. |
 | Structured data | **Partially completed** | Existing global/page JSON-LD plus service and tourism entities. No individual JobPosting route or external validator run. |
 | Analytics | **Partially completed** | Consent, route restrictions, GTM IDs and supported workflows preserved; manual GTM tags/route conditions/Enhanced Measurement not remotely verified. |
@@ -143,12 +144,16 @@ The installed runtime is Node **26.13.1**, which `ng version` explicitly reports
 
 ## Final validation run
 
-- `npm test -- --watch=false`: **PASS**, 153 tests across 28 files.
-- `npm run test:sitemap`: **PASS**, 10 sitemap/indexability tests.
-- `npm run build`: **PASS**, 74 prerendered routes; local dynamic sitemap 53 URLs. Existing Angular `DEP0205` and bundle/style budget warnings remain.
+- `npm test -- --watch=false` (Node 24.22.3): **PASS**, 153 tests across 28 files.
+- `npm run test:sitemap` (Node 24.22.3): **PASS**, 17 sitemap/indexability/Worker tests.
+- `npm run build` (Node 24.22.3): **PASS**, 74 prerendered routes and local generated candidate count 53. Bundle/style budget warnings remain.
+- Worker integration against the configured public Supabase URL/key (Node 24.22.3): **PASS**, generated 53 unique canonical URLs and retained both auto-rickshaw providers. This was a read-only live inventory request, not a deployment or production route test.
+- `wrangler deploy --dry-run --config wrangler.jsonc` (Wrangler 4.169.0 via ephemeral npm package): **PASS**, 319 local assets and `ASSETS` binding; no deploy occurred.
+- Worker unit tests cover fresh sitemap, failed Supabase status/inventory, published and unpublished detail route, static `index.html`, stale aggregate HTML, and direct provider-ID route. They do not cover direct Supabase Storage object revocation or live CDN behavior.
 - Live sitemap crawl: **PASS for HTTP/canonical/basic metadata** across all 53 URLs in the currently deployed sitemap. The full list is documented in `SEO_URL_VALIDATION.md`; both legitimate auto-rickshaw providers now have unique local metadata, pending deployment.
 - Local structured-data scan: 143 JSON-LD blocks valid, zero duplicate defined IDs within a page, zero rating/review properties, zero script-like injection findings.
 - Live transport sample: one uncached-independent sample by Node `fetch`, Cloudflare cache HIT; results and caveat are in `SEO_URL_VALIDATION.md`.
+- Wrangler dry-run: **PASS**, 319 local assets read and `ASSETS` binding detected; no upload/deploy.
 - `git diff --check`: passed with only Git line-ending notices.
 - No Lighthouse/browser E2E, Search Console URL Inspection, external schema validator, GTM Preview/Tag Assistant, GA4 DebugView, manual admin/auth/enquiry workflow, production deploy, or database migration was run.
 - No E2E test runner/browser is configured in the repository/environment; no JavaScript-disabled browser test was run.
@@ -156,12 +161,12 @@ The installed runtime is Node **26.13.1**, which `ng version` explicitly reports
 ### Manual configuration checklist
 
 - [ ] Release owner confirms the production Cloudflare account, Workers Static Assets project/name and approved deployment pipeline.
-- [ ] Use Node 24 (`.nvmrc`) in release CI; verify the build on that supported runtime before release.
+- [ ] Bind Worker secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` (publishable/anon key only; never service-role) using Cloudflare secret management; confirm the active custom domain route executes the Worker before all static HTML paths.
+- [ ] Use Node 24 (`.nvmrc`) in release CI; build verified locally on Node 24.22.3.
 - [ ] Review the generated 53-URL sitemap and both provider-qualified metadata snippets.
-- [ ] Decide the maximum content-removal SLA; this static site does not provide immediate revocation.
-- [ ] Before enabling automation, choose a trusted CI runner and provision least-privilege Cloudflare deploy/purge credentials in encrypted secrets, never in Angular or public Supabase config.
-- [ ] Review/apply any narrowly scoped outbox/trigger migration only after explicit approval; choose queue draining through an authenticated scheduled worker/runner.
-- [ ] Configure debounce, lock/lease, bounded retries, failure alerts and last-success marker; test duplicate/concurrent events and interrupted deployment recovery in staging.
+- [ ] Resolve direct public-media URL revocation: remove associated media objects on unpublish/delete, or approve a migration to private storage plus a guarded media proxy. Existing public bucket URLs bypass this Worker.
+- [ ] If fresh SSR HTML is required after edits, select a private build runner and least-privilege deploy credentials; sitemap refresh itself is request-time and needs no publication queue.
+- [ ] Verify Worker logs/alerting and decide whether an authenticated admin-facing operational status page is required before release.
 - [ ] With JavaScript disabled, test staging unpublish/delete for direct URL, search/list/category results, JSON-LD, sitemap, public REST and CDN cache. Verify 404/410 where host routing supports it.
 - [ ] In GTM Preview/GA4 DebugView verify consent grant/deny, private-route exclusion, page-view deduplication and tourism events.
 - [ ] Post-release smoke: robots, sitemap, both listing metadata, Tamil raw HTML, interactive English switch, auth/admin/service flows, removed/unknown status and cache behavior.
@@ -173,10 +178,11 @@ The installed runtime is Node **26.13.1**, which `ng version` explicitly reports
 - Automation/indexability: `scripts/generate-seo-artifacts.mjs`, `scripts/seo-indexability.mjs` and tests, sitemap builder and tests, generated `public/sitemap.xml`, `src/prerender-routes.txt`, and `SEO_INDEXABLE_PATHS`.
 - Reports: `SEO_URL_VALIDATION.md`, `SEO_PRODUCTION_READINESS_AUDIT.md`, and refreshed SEO/analytics reports.
 - Runtime/metadata: `.nvmrc`, `src/app/services/provider-detail/listing-seo-metadata.ts` and its test; `provider-detail.component.ts`.
+- Worker gateway: `workers/seo-gateway.mjs`, `workers/seo-gateway.test.mjs`, `wrangler.jsonc`; Worker sitemap uses the shared eligibility/XML builders.
 
 Incremental recurring software/service cost from this audit: **$0 added** (no npm dependency, paid API, server, database, or new Supabase function). Existing Cloudflare bandwidth/asset quotas still apply; scheduled GitHub/Cloudflare automation is not enabled.
 
-There is no additional recurring cost for the code/build changes. Cost for the recommended automation is **not estimable from repository evidence**: it depends on the existing Cloudflare account plan, selected CI runner and usage, and whether any Supabase database extensions/compute are already included. No paid service is approved or provisioned by this change.
+No paid service was added. Worker request invocations and two paginated public PostgREST inventory queries per sitemap request consume Cloudflare Worker and Supabase API/bandwidth quotas. HTML requests containing listing data add one status query per 500 listing IDs per page (plus direct detail-route check). No cache is used to favor immediate publication correctness; measure actual request volume and quotas in staging. Cost/free-tier sufficiency cannot be confirmed without account plans/traffic. No queue, migration, paid runner, or new monthly charge is added.
 
 No lockfile, database, Cloudflare deployment config, Google account, or production data was changed.
 
@@ -191,7 +197,7 @@ npm run test:sitemap
 npm run build
 ```
 
-Use Node 24 (the repository `.nvmrc` target) for the release build. Current `seo:generate` loads the public Supabase URL/publishable key from `src/environments/environment.ts`; it does not require a service-role key. The generated directory is `dist/community-app/browser`. Have the release owner deploy it via the confirmed Cloudflare Workers Static Assets pipeline only after reviewing the sitemap, metadata and public-data snapshot. Do not publish a build if `seo:generate` fails.
+Use Node 24 (the repository `.nvmrc` target) for the release build. Configure the Worker runtime bindings `SUPABASE_URL` and `SUPABASE_ANON_KEY` in Cloudflare; use only the existing public publishable/anon key. The Angular generator still reads public configuration from `src/environments/environment.ts`. No service-role key is needed. The generated directory is `dist/community-app/browser`. Run `npm exec --yes --package=wrangler@4.169.0 -- wrangler deploy --dry-run --config wrangler.jsonc` first; have the owner confirm account, route and secrets before any actual deployment.
 
 The repository does not define or verify the production release command. If (and only if) the owner confirms this Worker static-assets config is the production target and the release machine has an approved, authenticated Wrangler CLI, the likely direct command is:
 

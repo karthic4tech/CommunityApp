@@ -77,7 +77,7 @@ export function buildSitemapXml(entries) {
     '',
   ].join('\n');
 
-  if (Buffer.byteLength(xml, 'utf8') > MAX_SITEMAP_BYTES) {
+  if (new TextEncoder().encode(xml).byteLength > MAX_SITEMAP_BYTES) {
     throw new Error('Sitemap exceeds the 50 MB uncompressed size limit.');
   }
   return xml;
