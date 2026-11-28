@@ -474,7 +474,9 @@ export class SubmitServiceComponent implements OnInit {
       const savedListingId = await (this.published() ? this.submissions.saveRevision(input) : this.submissions.save(input));
       if (creating) {
         const categoryPath = findCategoryPathById(this.categories.categories(), raw.category_id);
-        this.analytics.track('service_registration_completed', {
+        this.analytics.track(raw.provider_type === 'business'
+          ? 'business_registration_completed'
+          : 'service_registration_completed', {
           service_category: categoryPath?.at(-1)?.slug,
         });
         this.existingId.set(savedListingId);

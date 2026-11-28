@@ -34,7 +34,7 @@ The production canonical origin is fixed in `SeoService` to `https://cdm360.in`;
 
 - `scripts/sitemap-urls.mjs` remains the six-route static safety allowlist. `scripts/generate-sitemap.mjs` can create a minimal safe fallback containing these routes without querying Supabase.
 - `scripts/generate-seo-artifacts.mjs` now queries active categories and published listings from the existing public/RLS-protected Supabase projection. A single build-time inventory generates `src/prerender-routes.txt`, category links, `SEO_INDEXABLE_PATHS`, and `public/sitemap.xml`.
-- The sitemap preserves all six established URLs and adds only canonical category/subcategory routes with eligible inventory plus published/verified service-detail routes whose title, description, provider name, and slug pass the SEO content policy. Generated service/category `lastmod` values come from actual database `updated_at` timestamps; static content without an authoritative timestamp has no `lastmod`.
+- The sitemap preserves all six established URLs, includes two approved static tourism guides, and adds canonical category/subcategory routes with eligible inventory plus published/verified service-detail routes whose title, description, provider name, and slug pass the SEO content policy. Duplicate same-category listing titles are conservatively limited to one indexable route without including provider personal names. Generated service/category `lastmod` values come from actual database `updated_at` timestamps; static content without an authoritative timestamp has no `lastmod`.
 - The default category indexability threshold is one eligible published listing. Build operators may set `SEO_MIN_PUBLIC_LISTINGS_PER_CATEGORY` (integer 1–1000) to raise it; the same generated policy controls sitemap inclusion and runtime category `robots`.
 - Legacy `/services/category/:child` paths are retained in prerender output but resolve to the canonical nested `/services/:parent/:child` metadata. The sitemap and generated internal directory links use the nested canonical form only.
 - Invalid XML paths fail closed; URLs are deduplicated, restricted to the production HTTPS origin, XML-escaped, and bounded by the 50,000 URL / 50 MB sitemap limits. XML is atomically renamed into place after the data query and validation succeed.
@@ -44,7 +44,7 @@ The production canonical origin is fixed in `SeoService` to `https://cdm360.in`;
 
 ## Tourism content and internal links
 
-Existing `/tourism` was retained rather than creating near-duplicate pages. It already contains bilingual editorial destination descriptions, cited source links, one-/two-day itinerary ideas, public stay/dining listings and enquiry CTAs. Operational details are explicitly directed to official sources for confirmation. Separate temple/Pichavaram/cab itinerary URLs remain unpublished because they need additional independently reviewed material and verified transport inventory.
+Existing `/tourism` remains the bilingual hub with editorial destination descriptions, cited sources, one-/two-day itinerary ideas, public stay/dining listings and enquiry CTAs. Two source-checked Nataraja Temple and Pichavaram guides are now separate prerendered routes. Operational details are directed to official sources for confirmation; other hotel/cab/itinerary pages remain unpublished until distinct, verified editorial content and inventory are available.
 
 The generated service index adds crawlable links to indexable categories with eligible published/verified inventory. Leaf category pages render their public listing directory; parent category pages keep crawlable subcategory cards. Breadcrumbs and listing-detail/related links remain in place. Category and service-detail pages use the generated indexability registry to emit `noindex,follow` when content does not meet the build policy.
 
@@ -52,7 +52,7 @@ The generated service index adds crawlable links to indexable categories with el
 
 Nine referenced large PNG assets were converted to WebP at quality 82 and the app references updated. The selected source image set decreased from **23.13 MiB to 2.64 MiB (89% smaller)**. Original PNGs remain in `public/assets/images` to avoid destructive asset removal and for compatibility with any un-audited references. `scripts/optimize-public-images.mjs` regenerates the WebP files when their source changes.
 
-The final local production build's initial bundle is **980.99 kB raw / 198.33 kB estimated transfer**, compared with the **922.38 kB / 180.97 kB** pre-SSR baseline. It remains over the 550 kB configured warning budget. This increment changed the initial raw bundle by about 0.3 kB from immediately before the SEO work. The tourism-guide code is lazy-loaded (about 33.5 kB raw / 5.8 kB estimated transfer); LCP/INP/CLS and CrUX field data were not measured.
+The final local production build's initial bundle is **981.25 kB raw / 198.42 kB estimated transfer**, compared with the **922.38 kB / 180.97 kB** pre-SSR baseline. It remains over the 550 kB configured warning budget. The tourism-guide code is lazy-loaded (about 33.5 kB raw / 5.8 kB estimated transfer); LCP/INP/CLS and CrUX field data were not measured.
 
 ## Analytics and conversions
 
@@ -63,7 +63,7 @@ Existing service contacts, lodging enquiry, job contact, tourism and promoted ma
 ## Changes in this SEO increment
 
 - Added a build-time dynamic sitemap from the existing read-only public inventory. The six established sitemap URLs remain included.
-- Added canonical route selection for nested category pages, a configurable minimum inventory threshold, a narrow placeholder/thin-content filter for listing indexability, `lastmod` from actual record timestamps, XML/path validation, atomic sitemap replacement, and tests.
+- Added canonical route selection for nested category pages, a configurable minimum inventory threshold, a narrow placeholder/thin-content filter, duplicate-title suppression for indexability, `lastmod` from actual record timestamps, XML/path validation, atomic sitemap replacement, and tests.
 - Business-directory cards now prefer the canonical service slug rather than the UUID detail alias when available.
 - Landing/category/tourism/business/job SEO titles and descriptions now reflect the active Tamil or English UI language where suitable.
 - No database migration, external API, npm package, RLS/auth change, Supabase write, Google-account edit, or Cloudflare configuration change was made.

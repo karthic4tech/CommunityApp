@@ -19,6 +19,7 @@ It does not query customer enquiries, authentication, private profiles, booking 
 - Eligible nested categories use `/services/{parent-slug}/{subcategory-slug}`. Existing `/services/category/{child-slug}` paths remain prerendered for compatibility but canonicalize to the nested URL and are omitted from the sitemap.
 - Published listing details with a routable slug use `/services/{listing-slug}`. UUID provider-detail URLs remain supported as a compatibility fallback where an existing slug is invalid.
 - A service detail is included in the sitemap only if the listing has a valid route, non-placeholder title/provider name, and a description of at least 20 characters. Short/placeholder listing pages may remain available to users but receive `noindex,follow`.
+- Duplicate listing titles within the same category are conservatively limited to one indexable detail route per build snapshot; non-selected published details remain reachable but receive `noindex,follow`. The key deliberately does not include provider personal names.
 - A category is indexable when its eligible published listing count meets `SEO_MIN_PUBLIC_LISTINGS_PER_CATEGORY` (default `1`, configurable from 1 to 1000 at build time). The generated `SEO_INDEXABLE_PATHS` registry is consumed by category and detail page metadata; sitemap generation and page robots use the same generated snapshot.
 - Only real DB timestamps (`updated_at`, with `published_at` fallback) populate `lastmod`. Static landing/editorial pages have no synthetic timestamp.
 

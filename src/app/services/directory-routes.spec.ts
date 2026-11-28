@@ -241,6 +241,23 @@ describe('Directory routes', () => {
     expect(harness.routeNativeElement?.querySelector('app-listing-summary h1')?.textContent).toBe('Local Plumbing');
   });
 
+  it('uses a public LocalBusiness entity for a published business provider', async () => {
+    detail.mockResolvedValueOnce(listing({
+      slug: 'local-business-service-aaaaaaaa',
+      service_providers: {
+        ...listing().service_providers,
+        provider_type: 'business',
+      },
+    }));
+    const harness = await RouterTestingHarness.create(`/providers/${listingId}`);
+    await settle(harness);
+
+    const jsonLd = document.querySelector('#cdm360-page-structured-data')?.textContent ?? '{}';
+    const schema = JSON.parse(jsonLd) as { '@graph'?: Array<{ provider?: { '@type'?: string; '@id'?: string } }> };
+    expect(JSON.stringify(schema)).toContain('"@type":"LocalBusiness"');
+    expect(JSON.stringify(schema)).toContain(`https://cdm360.in/services/local-business-service-aaaaaaaa#provider`);
+  });
+
   it('distinguishes detail errors from not-found and allows retry', async () => {
     detail.mockRejectedValueOnce(new Error('offline'));
     const harness = await RouterTestingHarness.create(`/providers/${listingId}`);

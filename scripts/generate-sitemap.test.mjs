@@ -13,3 +13,22 @@ test('sitemap preserves every approved landing URL and contains unique canonical
   assert.ok(locations.every((url) => /^https:\/\/cdm360\.in\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/i.test(url)));
   assert.doesNotMatch(xml, /<priority>|<changefreq>/);
 });
+
+test('sitemap URLs stay synchronized with the generated indexability and prerender registries', async () => {
+  const xml = await readFile(new URL('../public/sitemap.xml', import.meta.url), 'utf8');
+  const generatedIndexability = await readFile(
+    new URL('../src/app/core/services/seo-indexable-paths.generated.ts', import.meta.url),
+    'utf8',
+  );
+  const prerenderRoutes = (await readFile(new URL('../src/prerender-routes.txt', import.meta.url), 'utf8'))
+    .split(/\r?\n/).filter(Boolean);
+  const manifestJson = generatedIndexability.match(/SEO_INDEXABLE_PATHS: readonly string\[\] = (\[[\s\S]*?\]);/)?.[1];
+  assert.ok(manifestJson, 'generated indexability manifest should contain JSON data');
+  const indexablePaths = JSON.parse(manifestJson);
+  const sitemapPaths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map((match) => new URL(match[1]).pathname)
+    .sort();
+
+  assert.deepEqual(sitemapPaths, [...indexablePaths].sort());
+  for (const path of sitemapPaths) assert.ok(prerenderRoutes.includes(path), `${path} should be prerendered`);
+});

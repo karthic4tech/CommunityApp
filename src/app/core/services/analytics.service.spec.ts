@@ -159,6 +159,26 @@ describe('AnalyticsService', () => {
     expect(JSON.stringify(entries)).not.toContain('query=private');
   });
 
+  it('tracks the new source-backed tourism guides through the existing tourism event contract', () => {
+    const analytics = setup();
+    analytics.pageView('/tourism/pichavaram-mangrove-forest?guest_phone=private', 1);
+    analytics.setConsent(true);
+
+    const window = document.defaultView as (Window & { dataLayer?: unknown[] }) | null;
+    const events = (window?.dataLayer ?? []).filter(
+      (entry): entry is Record<string, unknown> =>
+        typeof entry === 'object' && entry !== null && 'event' in entry,
+    );
+    const pageViews = events.filter(entry => entry['event'] === 'page_view');
+    const tourismViews = events.filter(entry => entry['event'] === 'tourism_page_view');
+
+    expect(pageViews).toHaveLength(1);
+    expect(tourismViews).toHaveLength(1);
+    expect(pageViews[0]?.['page_path']).toBe('/tourism/pichavaram-mangrove-forest');
+    expect(pageViews[0]?.['page_title']).toBe('Pichavaram Mangrove Forest Visitor Guide | CDM 360');
+    expect(JSON.stringify(events)).not.toContain('guest_phone');
+  });
+
   it('does not load the container or record page views on sensitive routes', () => {
     const analytics = setup();
     analytics.pageView('/admin?token=secret', 1);
@@ -187,6 +207,25 @@ describe('AnalyticsService', () => {
     expect(JSON.stringify(registration)).not.toContain('phone=private');
   });
 
+  it('records business registration only after the workflow calls it with safe public context', () => {
+    const analytics = setup();
+    analytics.pageView('/services', 1);
+    analytics.setConsent(true);
+    analytics.pageView('/services/submit?owner_email=private@example.com', 2);
+    analytics.track('business_registration_completed', { service_category: 'electrician' });
+
+    const window = document.defaultView as (Window & { dataLayer?: unknown[] }) | null;
+    const events = (window?.dataLayer ?? []).filter(
+      (entry): entry is Record<string, unknown> =>
+        typeof entry === 'object' && entry !== null && 'event' in entry,
+    );
+    const registration = events.find(entry => entry['event'] === 'business_registration_completed');
+    expect(registration?.['service_category']).toBe('electrician');
+    expect(registration?.['page_location']).toMatch(/\/services$/);
+    expect(JSON.stringify(registration)).not.toContain('/services/submit');
+    expect(JSON.stringify(events)).not.toContain('private@example.com');
+  });
+
   it('allows deduplicated promoted-listing events on the public marketplace', () => {
     const analytics = setup();
     analytics.pageView('/marketplace', 1);
@@ -207,5 +246,24 @@ describe('AnalyticsService', () => {
     expect(events.filter(entry => entry['event'] === 'advertisement_impression')).toHaveLength(1);
     expect(events.filter(entry => entry['event'] === 'advertisement_click')).toHaveLength(1);
     expect(JSON.stringify(events)).not.toContain('tel:');
+  });
+
+  it('allows a safe category-view event on an existing public category route', () => {
+    const analytics = setup();
+    analytics.pageView('/services/category/home-services', 1);
+    analytics.setConsent(true);
+    analytics.trackOnce('service_category_view', 'home-services', {
+      service_category: 'home-services',
+      content_language: 'en',
+    });
+
+    const window = document.defaultView as (Window & { dataLayer?: unknown[] }) | null;
+    const categoryViews = (window?.dataLayer ?? []).filter(
+      (entry): entry is Record<string, unknown> =>
+        typeof entry === 'object' && entry !== null && 'event' in entry && entry['event'] === 'service_category_view',
+    );
+    expect(categoryViews).toHaveLength(1);
+    expect(categoryViews[0]?.['service_category']).toBe('home-services');
+    expect(categoryViews[0]?.['page_path']).toBe('/services/category/:category');
   });
 });

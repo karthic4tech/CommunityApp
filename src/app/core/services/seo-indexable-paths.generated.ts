@@ -8,7 +8,6 @@ export const SEO_INDEXABLE_PATHS: readonly string[] = [
   "/services/60th-wedding-anniversary-6e7df030",
   "/services/ac-refrigerator-repair-61413b1a",
   "/services/auto-rickshaw-service-e2c12061",
-  "/services/auto-rickshaw-service-f8cbfdb1",
   "/services/avr-lodge-55269109",
   "/services/category/food-restaurant-services",
   "/services/category/funeral-death-related-services",

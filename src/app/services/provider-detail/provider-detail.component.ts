@@ -157,9 +157,15 @@ export class ServiceDetailComponent implements OnInit {
       : ['auto-rickshaw-services', 'vehicle-mechanic-service', 'two-wheeler-repair'].includes(categorySlug)
         ? 'AutoRepair'
         : null;
+    const providerType = lodging
+      ? 'Hotel'
+      : restaurant
+        ? 'Restaurant'
+        : tradeService
+          ?? (listing.service_providers.provider_type === 'business' ? 'LocalBusiness' : 'Organization');
     const providerSchema = {
       '@id': `https://cdm360.in${listingPath}#provider`,
-      '@type': lodging ? 'Hotel' : restaurant ? 'Restaurant' : tradeService ?? 'Organization',
+      '@type': providerType,
       name: listing.service_providers.display_name,
       ...(listing.service_providers.description ? { description: listing.service_providers.description } : {}),
       url: `https://cdm360.in${listingPath}`,

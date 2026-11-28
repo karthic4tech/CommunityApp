@@ -4,6 +4,7 @@ import { environment } from '../../../environments/environment';
 
 export type AnalyticsEvent =
   | 'service_listing_view'
+  | 'service_category_view'
   | 'service_contact_click'
   | 'service_search'
   | 'tourism_page_view'
@@ -63,6 +64,10 @@ const TAG_MANAGER_ID_PATTERN = /^GTM-[A-Z0-9]+$/;
 const MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]{6,}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SAFE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const TOURISM_GUIDE_PAGE_PATHS = new Set([
+  '/tourism/nataraja-temple-guide',
+  '/tourism/pichavaram-mangrove-forest',
+]);
 const LANDING_PAGE_TITLES: Readonly<Record<string, string>> = {
   '/': 'Local Services & Businesses in Chidambaram | CDM 360',
   '/services': 'Local Services in Chidambaram | CDM 360',
@@ -70,6 +75,8 @@ const LANDING_PAGE_TITLES: Readonly<Record<string, string>> = {
   '/tourism': 'Chidambaram Travel Guide, Stays & Local Services | CDM 360',
   '/essential-services': 'Essential Local Services in Chidambaram | CDM 360',
   '/jobs': 'Jobs in Chidambaram | CDM 360',
+  '/tourism/nataraja-temple-guide': 'Chidambaram Nataraja Temple Guide | CDM 360',
+  '/tourism/pichavaram-mangrove-forest': 'Pichavaram Mangrove Forest Visitor Guide | CDM 360',
 };
 
 @Injectable({ providedIn: 'root' })
@@ -129,7 +136,9 @@ export class AnalyticsService {
     this.lastPageViewNavigationId = navigationId;
 
     this.pushEvent('page_view');
-    if (rawPath === '/tourism') this.pushEvent('tourism_page_view', { content_language: this.contentLanguage() });
+    if (rawPath === '/tourism' || TOURISM_GUIDE_PAGE_PATHS.has(rawPath)) {
+      this.pushEvent('tourism_page_view', { content_language: this.contentLanguage() });
+    }
     this.previousPublicPath = this.analyticsPath(rawPath);
     this.lastTrackedLandingPath = this.analyticsPath(rawPath);
   }

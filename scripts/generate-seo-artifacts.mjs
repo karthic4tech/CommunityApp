@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { ADDITIONAL_SEO_PATHS, SITEMAP_URLS } from './sitemap-urls.mjs';
 import { buildSitemapXml } from './sitemap-builder.mjs';
-import { canonicalServiceCategoryPath, isIndexablePublicListing } from './seo-indexability.mjs';
+import { canonicalServiceCategoryPath, isIndexablePublicListing, publicListingTitleKey } from './seo-indexability.mjs';
 
 const pageSize = 500;
 const maxPublicRoutes = 50_000;
@@ -71,8 +71,16 @@ async function main() {
   const listingCountByCategoryId = new Map();
   const lastmodByCategoryId = new Map(categories.map((category) => [category.id, category.updated_at]));
   const indexableListingIds = new Set();
+  const indexableListingTitleKeys = new Set();
+  let duplicateTitleListingCount = 0;
   for (const listing of listings) {
     if (!isIndexablePublicListing(listing)) continue;
+    const titleKey = publicListingTitleKey(listing);
+    if (!titleKey || indexableListingTitleKeys.has(titleKey)) {
+      duplicateTitleListingCount++;
+      continue;
+    }
+    indexableListingTitleKeys.add(titleKey);
     indexableListingIds.add(listing.id);
     let current = categoryById.get(listing.category_id);
     const seen = new Set();
@@ -170,7 +178,7 @@ async function main() {
   } finally {
     await rm(sitemapTemporaryPath, { force: true });
   }
-  console.log(`Generated ${routes.length} public prerender routes and ${canonicalSitemapEntries.length} sitemap candidates (active categories: ${categories.length}; published verified listings: ${listingRoutes.length}; indexable listing details: ${indexableListingRoutes.length}; category inventory threshold: ${minimumCategoryListings}).`);
+  console.log(`Generated ${routes.length} public prerender routes and ${canonicalSitemapEntries.length} sitemap candidates (active categories: ${categories.length}; published verified listings: ${listingRoutes.length}; indexable listing details: ${indexableListingRoutes.length}; thin/duplicate listing exclusions: ${duplicateTitleListingCount}; category inventory threshold: ${minimumCategoryListings}).`);
 }
 
 main().catch((error) => {

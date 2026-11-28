@@ -8,6 +8,7 @@ import { CategoryCardComponent } from '../home/category-card.component';
 import { findCategory } from '../core/models/service-listing';
 import { SeoService } from '../core/services/seo.service';
 import { SEO_INDEXABLE_PATHS } from '../core/services/seo-indexable-paths.generated';
+import { AnalyticsService } from '../core/services/analytics.service';
 import { ListingDirectoryComponent } from './listing-directory/listing-directory.component';
 
 @Component({
@@ -102,6 +103,7 @@ export class ServiceCategoryPageComponent implements OnInit {
   protected readonly service = inject(ServiceCategoryService);
   protected readonly i18n = inject(LanguageService);
   private readonly seo = inject(SeoService);
+  private readonly analytics = inject(AnalyticsService);
   private readonly route = inject(ActivatedRoute);
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   protected readonly category = computed(() => findCategory(this.service.categories(), this.params().get('slug') ?? this.params().get('categorySlug') ?? ''));
@@ -139,6 +141,10 @@ export class ServiceCategoryPageComponent implements OnInit {
       const title = language === 'ta'
         ? `${selected.nameTamil} | நம் சிதம்பரம்`
         : `${selected.nameEnglish} in Chidambaram | CDM 360`;
+      this.analytics.trackOnce('service_category_view', selected.id, {
+        service_category: selected.slug,
+        content_language: language,
+      });
       const breadcrumbLabels = language === 'ta'
         ? { home: 'முகப்பு', services: 'சேவைகள்', category: selected.nameTamil }
         : { home: 'Home', services: 'Services', category: selected.nameEnglish };

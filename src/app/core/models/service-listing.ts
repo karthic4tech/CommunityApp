@@ -37,6 +37,7 @@ export interface ServiceListing {
   service_providers: {
     id: string;
     display_name: string;
+    provider_type?: 'individual' | 'business' | 'organisation';
     description: string | null;
     verification_status: string;
     public_email: string | null;
