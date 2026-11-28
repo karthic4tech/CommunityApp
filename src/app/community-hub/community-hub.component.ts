@@ -60,8 +60,14 @@ interface HubSlide { readonly image: string; readonly alt: string; readonly eyeb
       <section class="hero" aria-describedby="hub-description">
         <div class="hero__inner">
           <div class="hero__copy">
-            <h1 id="hub-title" class="hub-hero-title"><span>One Place for</span> <span class="hub-hero-title__accent">All Your Local Needs.</span></h1>
-            <p id="hub-description">Discover local services, businesses and everyday help in Chidambaram.</p>
+            <h1 id="hub-title" class="hub-hero-title">
+              @if (i18n.language() === 'ta') {
+                <span>உள்ளூர் சேவைகள், வணிகங்கள்</span><span class="hub-hero-title__accent">ஒரே இடத்தில்.</span>
+              } @else {
+                <span>One Place for</span><span class="hub-hero-title__accent">All Your Local Needs.</span>
+              }
+            </h1>
+            <p id="hub-description">{{ i18n.language() === 'ta' ? 'சிதம்பரத்தில் உள்ளூர் சேவைகள், வணிகங்கள் மற்றும் அன்றாட உதவிகளைக் கண்டறியுங்கள்.' : 'Discover local services, businesses and everyday help in Chidambaram.' }}</p>
             <div class="hub-hero__location"><label class="hub-hero__location-label" for="hub-location"><i class="bi bi-geo-alt" aria-hidden="true"></i>Searching around</label><div class="hub-hero__location-field"><select class="form-select" id="hub-location" [value]="locationId()" (change)="locationId.set(locationSelect.value)" #locationSelect><option value="">All Chidambaram</option>@for (location of locationOptions(); track location.value) { <option [value]="location.value">{{ location.label }}</option> }</select></div></div>
             <form class="hub-search" (submit)="search($event)" novalidate>
               <label class="visually-hidden" for="hub-query">Search local services</label>

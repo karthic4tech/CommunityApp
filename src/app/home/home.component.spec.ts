@@ -68,6 +68,24 @@ describe('Home and Services navigation', () => {
     expect(element.querySelector('app-essential-services h1')?.textContent).toContain('Everything Important. Just a Click Away.');
   });
 
+  it('renders Tamil home heading and metadata with the initial Tamil document language', async () => {
+    TestBed.inject(LanguageService).setLanguage('ta');
+    const harness = await RouterTestingHarness.create('/');
+    const element = harness.routeNativeElement!;
+
+    expect(document.documentElement.lang).toBe('ta-IN');
+    expect(element.querySelector('app-community-hub h1')?.textContent).toContain('உள்ளூர் சேவைகள்');
+    expect(document.title).toContain('சிதம்பரத்தில் உள்ளூர் சேவைகள்');
+    expect(element.querySelector('#hub-description')?.textContent).toContain('சிதம்பரத்தில்');
+
+    element.querySelector<HTMLButtonElement>('.language-switch button[lang="en"]')?.click();
+    harness.detectChanges();
+    expect(document.documentElement.lang).toBe('en-IN');
+    expect(element.querySelector('app-community-hub h1')?.textContent).toContain('One Place for');
+    expect(document.title).toContain('Local Services & Businesses');
+    expect(element.querySelector('#hub-description')?.textContent).toContain('Discover local services');
+  });
+
   it('redirects the previous Community Hub URL to Home', async () => {
     const harness = await RouterTestingHarness.create('/community-hub');
     await harness.fixture.whenStable();

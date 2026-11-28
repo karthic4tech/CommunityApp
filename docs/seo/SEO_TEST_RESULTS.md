@@ -9,15 +9,15 @@
 | Check | Result | Evidence / caveat |
 |---|---|---|
 | Baseline `npm run build` | **PASS** | Before this SEO increment: 86 prerendered routes, using public Supabase reads at build time. |
-| Final `npm run build` | **PASS** | Prerendered 74 static routes; local sitemap includes 52 unique eligible canonical URLs after duplicate-title suppression. The live sitemap remains 53 until the changed artifacts are deployed. Angular emits `DEP0205` Node deprecation warnings and existing CSS/bundle budget warnings. |
-| Production initial bundle | **Warning** | 981.25 kB raw / 198.42 kB estimated transfer, compared with 922.38 kB / 180.97 kB pre-SSR baseline. Initial budget remains 550 kB; existing component-style budget warnings remain. |
-| `npm test -- --watch=false` | **PASS** | 27 test files, 150 tests passed on the final test run. |
+| Final `npm run build` | **PASS** | Prerendered 74 static routes; local sitemap includes 53 unique eligible canonical URLs, retaining the two legitimate auto-rickshaw providers with qualified metadata. Local changes are not deployed. Angular emits `DEP0205` Node deprecation warnings and existing CSS/bundle budget warnings. |
+| Production initial bundle | **Warning** | 981.25 kB raw / 198.43 kB estimated transfer, compared with 922.38 kB / 180.97 kB pre-SSR baseline. Initial budget remains 550 kB; existing component-style budget warnings remain. |
+| `npm test -- --watch=false` | **PASS** | 28 test files, 153 tests passed on the final test run. |
 | SEO service tests | **PASS** | Title/meta/canonical/JSON-LD/noindex, stale metadata cleanup, and script-closing JSON-LD input escaping. |
 | GTM/GA4 tests | **PASS** | Production/consent gating, single GTM loader, sanitized priority/tourism-guide views, category-view event, back-navigation deduplication, private-route gating, safe registration conversion and deduplicated promotion events tested. |
-| Sitemap XML | **PASS locally** | Local `public/sitemap.xml` has 52 unique URLs: six core URLs, two guides, and 44 eligible category/service URLs. It is valid, canonical, HTTPS, query-free, and uses DB timestamps where available. |
-| Sitemap snippet uniqueness | **PASS locally / warning on live** | The 52-URL local snapshot has no duplicate titles or descriptions. The live 53-URL snapshot has one duplicate auto-rickshaw snippet pair, documented in `SEO_URL_VALIDATION.md`; the fixed snapshot awaits deployment. |
-| Sitemap/indexability policy tests | **PASS** | `npm run test:sitemap`: 10 tests cover route synchronization, the core-route fallback, canonical URLs, XML escaping, invalid/private path rejection, lastmod handling, placeholder/duplicate-title suppression and category route selection. |
-| Dynamic generation | **PASS locally** | `npm run seo:generate` read public Supabase inventory and wrote sitemap, prerender, category-link and indexability snapshots. The generator excluded one duplicate-title detail from indexable inventory. A failed public data query fails the production build. |
+| Sitemap XML | **PASS locally** | Local `public/sitemap.xml` has 53 unique URLs from six core URLs, two guides, and current eligible category/service inventory. It is valid, canonical, HTTPS, query-free, and uses DB timestamps where available. |
+| Listing snippet uniqueness | **PASS locally / previous live issue pending release** | Both distinct, verified providers are retained in the 53-URL output; title metadata includes provider and location. This local change is not deployed. |
+| Sitemap/indexability policy tests | **PASS** | `npm run test:sitemap`: 10 tests cover route synchronization, core URLs, canonical URLs, XML escaping, invalid/private path rejection, lastmod handling, thin-content rules, legitimate same-title provider inclusion and category routes. |
+| Dynamic generation | **PASS locally** | `npm run seo:generate` read public Supabase inventory and wrote sitemap, prerender, category-link and indexability snapshots. Both valid provider listings remain indexable; thin-content checks remain. A failed public data query fails the production build. |
 | Private/draft/thin exclusion | **PASS for generated snapshot** | Sitemap excludes private paths and placeholder/thin listing details. Category pages use eligible published/verified listing inventory; private routes and filter/query URLs are absent. |
 | Rendered HTML metadata | **PASS locally** | Inspected root, businesses, tourism hub and both guide pages, services, nested category canonical alias, and placeholder service detail. The alias canonical points to the nested route; placeholder detail is `noindex,follow`. |
 | Structured data serialization | **PASS locally** | Parsed JSON-LD on 74 prerendered routes: 0 invalid blocks, 0 duplicate defined entity IDs within pages, no ratings/reviews properties, and no unescaped script-like content. External Schema.org/Rich Results validation was not run. |
@@ -40,7 +40,7 @@ Those probes used `curl.exe`; the body was separately inspected with HTTP fetch.
 
 ## Live URL validation (2026-11-28)
 
-The direct audit in [`SEO_URL_VALIDATION.md`](SEO_URL_VALIDATION.md) fetched every URL in the then-live 53-URL sitemap. All 53 returned 200 HTML with matching self-canonicals, titles, descriptions, H1s and `lang="ta-IN"`; none redirected or rendered a not-found marker. It also identified one duplicate title/description pair. The code now suppresses one duplicate from the next local sitemap, but that correction is **not deployed**. The complete live URL inventory and caveats are recorded in the validation report.
+The direct audit in [`SEO_URL_VALIDATION.md`](SEO_URL_VALIDATION.md) fetched every URL in the then-live 53-URL sitemap. All 53 returned 200 HTML with matching self-canonicals, titles, descriptions, H1s and `lang="ta-IN"`; none redirected or rendered a not-found marker. It identified two distinct providers with duplicate snippet metadata. Local code now keeps both and generates provider/location-qualified titles; this correction is **not deployed**. The complete live URL inventory and caveats are recorded in the validation report.
 
 ## Not performed / release validation still required
 

@@ -77,7 +77,7 @@ npm test -- --watch=false
 npm run build
 ```
 
-The final test run passed **150 tests across 27 files**. Analytics tests cover development-mode disablement, production-origin gating, consent gating, one GTM injection, sanitized/deduplicated initial and subsequent page views (including back navigation), tourism-guide and category events, priority page-view scope, private-route gating, safe service/business registration conversions, and deduplicated marketplace promotion events. The production build passed and prerendered 74 routes; existing bundle/style budget warnings remain.
+The final test run passed **153 tests across 28 files**. Analytics tests cover development-mode disablement, production-origin gating, consent gating, one GTM injection, sanitized/deduplicated initial and subsequent page views (including back navigation), tourism-guide and category events, priority page-view scope, private-route gating, safe service/business registration conversions, and deduplicated marketplace promotion events. The production build passed and prerendered 74 routes; existing bundle/style budget warnings remain.
 
 ### Files changed
 

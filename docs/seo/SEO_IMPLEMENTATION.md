@@ -52,7 +52,7 @@ The generated service index adds crawlable links to indexable categories with el
 
 Nine referenced large PNG assets were converted to WebP at quality 82 and the app references updated. The selected source image set decreased from **23.13 MiB to 2.64 MiB (89% smaller)**. Original PNGs remain in `public/assets/images` to avoid destructive asset removal and for compatibility with any un-audited references. `scripts/optimize-public-images.mjs` regenerates the WebP files when their source changes.
 
-The final local production build's initial bundle is **981.25 kB raw / 198.42 kB estimated transfer**, compared with the **922.38 kB / 180.97 kB** pre-SSR baseline. It remains over the 550 kB configured warning budget. The tourism-guide code is lazy-loaded (about 33.5 kB raw / 5.8 kB estimated transfer); LCP/INP/CLS and CrUX field data were not measured.
+The final local production build's initial bundle is **981.25 kB raw / 198.43 kB estimated transfer**, compared with the **922.38 kB / 180.97 kB** pre-SSR baseline. It remains over the 550 kB configured warning budget. The tourism-guide code is lazy-loaded (about 33.5 kB raw / 5.8 kB estimated transfer); LCP/INP/CLS and CrUX field data were not measured.
 
 ## Analytics and conversions
 
@@ -63,7 +63,7 @@ Existing service contacts, lodging enquiry, job contact, tourism and promoted ma
 ## Changes in this SEO increment
 
 - Added a build-time dynamic sitemap from the existing read-only public inventory. The six established sitemap URLs remain included.
-- Added canonical route selection for nested category pages, a configurable minimum inventory threshold, a narrow placeholder/thin-content filter, duplicate-title suppression for indexability, `lastmod` from actual record timestamps, XML/path validation, atomic sitemap replacement, and tests.
+- Added canonical route selection for nested category pages, a configurable minimum inventory threshold, a narrow placeholder/thin-content filter, provider/location-qualified metadata for distinct listings with generic matching titles, `lastmod` from actual record timestamps, XML/path validation, atomic sitemap replacement, and tests.
 - Business-directory cards now prefer the canonical service slug rather than the UUID detail alias when available.
 - Landing/category/tourism/business/job SEO titles and descriptions now reflect the active Tamil or English UI language where suitable.
 - No database migration, external API, npm package, RLS/auth change, Supabase write, Google-account edit, or Cloudflare configuration change was made.

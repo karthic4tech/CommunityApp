@@ -12,6 +12,7 @@ import { LodgeInquiryComponent } from '../lodge-inquiry.component';
 import { SeoService } from '../../core/services/seo.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { SEO_INDEXABLE_PATHS } from '../../core/services/seo-indexable-paths.generated';
+import { listingSeoMetadata } from './listing-seo-metadata';
 
 @Component({
   selector: 'app-provider-detail',
@@ -149,6 +150,7 @@ export class ServiceDetailComponent implements OnInit {
     const category = language === 'ta'
       ? listing.service_categories?.name_ta?.trim() || 'உள்ளூர் சேவை'
       : listing.service_categories?.name_en?.trim() || 'Local Service';
+    const metadata = listingSeoMetadata(listing, language, category);
     const categorySlug = listing.service_categories?.slug ?? '';
     const lodging = ['hotels', 'lodge-stay'].includes(categorySlug);
     const restaurant = ['restaurants', 'vegetarian-restaurants', 'non-vegetarian-restaurants'].includes(categorySlug);
@@ -195,13 +197,7 @@ export class ServiceDetailComponent implements OnInit {
         : `/services/${path[index - 1]?.slug}/${item.slug}`,
     }));
     this.seo.update({
-      title: language === 'ta'
-        ? `${listing.title} – ${category} | நம் சிதம்பரம்`
-        : `${listing.title} – ${category} in Chidambaram | CDM 360`,
-      description: language === 'ta'
-        ? `${listing.title} — சிதம்பரத்தில் வெளியிடப்பட்ட பொது சேவைப் பட்டியல். தற்போதைய விவரங்களை வழங்குநரிடம் உறுதிப்படுத்தவும்.`
-        : listing.description?.trim()
-          || `Public ${category.toLocaleLowerCase()} listing for ${listing.title} in Chidambaram. Contact the provider to confirm current details.`,
+      ...metadata,
       path: listingPath,
       robots: isIndexable ? 'index,follow' : 'noindex,follow',
       language,

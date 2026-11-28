@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canonicalServiceCategoryPath, isIndexablePublicListing, publicListingTitleKey } from './seo-indexability.mjs';
+import { canonicalServiceCategoryPath, isIndexablePublicListing } from './seo-indexability.mjs';
 
 test('accepts a public listing with descriptive content', () => {
   assert.equal(isIndexablePublicListing({
@@ -25,13 +25,25 @@ test('rejects placeholder or too-thin listing content from indexable inventory',
   }), false);
 });
 
-test('recognizes same-category duplicate listing titles without using provider names', () => {
-  const first = { category_id: 'category-1', title: 'Auto Rickshaw Service', service_providers: { display_name: 'Provider A' } };
-  const duplicate = { category_id: 'category-1', title: '  AUTO   RICKSHAW SERVICE ', service_providers: { display_name: 'Provider B' } };
-  const otherCategory = { ...duplicate, category_id: 'category-2' };
+test('keeps both distinct verified providers indexable when their titles match', () => {
+  const viji = {
+    id: 'e2c12061',
+    category_id: 'auto-rickshaw',
+    title: 'Auto Rickshaw Service',
+    description: 'Auto service available near Draupadi Amman Koil, Chinna Kadai Street, Chidambaram.',
+    service_providers: { id: 'provider-viji', display_name: 'Viji' },
+  };
+  const satheesh = {
+    ...viji,
+    id: 'f8cbfdb1',
+    description: 'Safe rides available from Anantheeswaran Koil Street, Chidambaram.',
+    service_providers: { id: 'provider-satheesh', display_name: 'Satheesh' },
+  };
 
-  assert.equal(publicListingTitleKey(first), publicListingTitleKey(duplicate));
-  assert.notEqual(publicListingTitleKey(first), publicListingTitleKey(otherCategory));
+  assert.notEqual(viji.id, satheesh.id);
+  assert.notEqual(viji.service_providers.id, satheesh.service_providers.id);
+  assert.equal(isIndexablePublicListing(viji), true);
+  assert.equal(isIndexablePublicListing(satheesh), true);
 });
 
 test('uses one canonical route pattern for top-level and nested categories', () => {

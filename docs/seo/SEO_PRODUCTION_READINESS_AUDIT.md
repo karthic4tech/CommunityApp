@@ -7,7 +7,7 @@
 
 ## Verdict
 
-**Not fully production-ready for automatic content refresh or immediate publication revocation.** The currently deployed Cloudflare site passed a live HTTP crawlability check for every URL in its live 53-URL sitemap: all returned HTML 200, self-canonical, title, description, H1, `lang="ta-IN"`, and indexable robots metadata without redirects. However, two same-category service details had duplicate title/description snippets. The local code now excludes one duplicate from indexable output, but **that correction and the 52-URL local sitemap have not been deployed**.
+**Not ready for full release.** Automatic content refresh is not wired, and the current static deployment cannot guarantee immediate takedown of content already in prerendered HTML or CDN cache. The local duplicate-title issue was not a genuine duplicate listing: the records are two independently published/verified providers (Viji and Satheesh), with separate provider/listing IDs, descriptions, public contact records and temple-street locations. The local implementation now keeps both indexable and builds provider/location-qualified SEO titles. This metadata improvement is local-only and has not been deployed.
 
 The most important operational gap is static-host freshness: no configured CI/CD workflow, build hook, scheduled job, publication webhook, or protected deploy credential exists in the repository. Business approval, update, unpublish, deletion, category change, or tourism publishing will not refresh Cloudflare assets automatically. Unpublished content can remain in deployed static HTML until the next build/deployment and cache invalidation. Do not rely on database unpublishing alone for urgent takedowns.
 
@@ -17,6 +17,7 @@ The most important operational gap is static-host freshness: no configured CI/CD
 - Cloudflare deploys `dist/community-app/browser` as static assets via `wrangler.jsonc`; it uses SPA not-found handling, not an HTTP 404 origin.
 - `package.json` builds the prerender, sitemap and generated SEO registries at build time with anonymous Supabase public reads.
 - No GitHub Actions, Cloudflare build hook, SEO-related scheduled job, or SEO Edge Function was found. Existing Edge Functions handle unrelated admin/import/search workflows.
+- No `pg_cron`, `pg_net`, publication outbox/queue, database HTTP trigger, or SEO-specific migration was found. The existing RLS migration gates live anonymous reads by listing `published`, provider `verified`, category/location active, and contact `is_public`.
 - No production-facing sitemap API, server cache, or request-time SSR service exists. No new SEO table/RPC, dependency, or credential was added.
 - The root and public directory data use existing Supabase public/RLS-filtered reads. The local generator filters active categories, published listings, verified providers and routable slugs.
 - Unknown routes are still served by the Cloudflare SPA fallback as HTTP 200. A legacy category alias returns 200 with a nested canonical, not an HTTP 301.
@@ -33,12 +34,14 @@ The most important operational gap is static-host freshness: no configured CI/CD
 
 I did not add an unattended production deploy schedule: no CI/deploy credentials or existing release pipeline were present, and the prior scope prohibits automatic production deployment without approval. A private build trigger plus deploy/cache invalidation is a required infrastructure follow-up. See [`SEO_SITEMAP_AUTOMATION.md`](SEO_SITEMAP_AUTOMATION.md).
 
+**Required follow-up architecture (not implemented):** add a durable, idempotent publication-change outbox/queue in Supabase with triggers limited to SEO-relevant columns/statuses; a secured worker drains/batches with a debounce and bounded retries; one deployment workflow runs the normal build, publishes static assets, purges the corresponding Cloudflare URL cache, and only then records the successful generation/version. Use a private signed dispatch or platform-native deployment hook, never a public business/admin mutation endpoint. Configure the host’s deployment token and Supabase service credential only in the selected CI/Edge secret store. Add lock/lease recovery and failure alerting. The owner must choose and provision the trusted deployment runner and secrets before these pieces can be safely wired.
+
 ## Sitemap verification
 
 - Live sitemap response: **200 `application/xml`**, 53 unique URLs.
-- Local `public/sitemap.xml`: **52 unique URLs** after the local duplicate-snippet exclusion.
+- Local `public/sitemap.xml`: **53 unique URLs** after retaining both legitimate provider listings.
 - All six original URLs remain; both tourism guide paths are in both snapshots.
-- The other live sitemap entry removed locally is `https://cdm360.in/services/auto-rickshaw-service-f8cbfdb1`. It shares the same category/title/description as the other auto-rickshaw detail; its generated page remains available but gets `noindex,follow`.
+- Both auto-rickshaw records are eligible and indexable. Their local generated titles include their respective public provider names and location; they remain distinct URLs and records.
 - The full 53-URL live inventory and per-URL HTTP results are in [`SEO_URL_VALIDATION.md`](SEO_URL_VALIDATION.md).
 - Local sitemap XML builder checks uniqueness, public route-family membership, production HTTPS host, query/fragment rejection, XML escaping and 50,000 URL / 50 MB limits. Last-modified fields use real database timestamps only.
 - Legacy `/services/category/hotels` is **not** in the sitemap; it resolves 200 with canonical `/services/food-restaurant-services/hotels`. No host 301 rule is configured.
@@ -51,6 +54,8 @@ I did not add an unattended production deploy schedule: no CI/deploy credentials
 - No reciprocal `hreflang` is emitted, appropriately, because separate translated URLs do not exist. Canonicals self-reference the single stable route; no empty Tamil aliases are generated.
 - No auto-redirect based on browser language or crawler identity is implemented.
 - The two new tourism guides contain English and Tamil editorial text on the same route. Tamil is the prerendered initial language; a saved English preference is restored after hydration.
+- `LanguageService` changes `document.documentElement.lang` to `ta-IN`/`en-IN`; route components reactively update SEO metadata and localized headings/text. The checked static prerenders start in Tamil and display Tamil navigation/consent/H1 content, so their initial `lang="ta-IN"` is consistent. Browser preference restoration and interactive language switching were covered only by unit-level service/component tests, not by a real-browser/JS-disabled E2E run.
+- The language audit found the homepage hero H1 remained English while its initial document/metadata were Tamil. The homepage H1 and hero description are now language-aware; a regression test checks Tamil initial language/title/H1/description and English switching/title/H1/document language. This is verified at unit and prerender-source level, not in a real browser.
 - English-only search landing pages cannot be submitted as equivalent English/Tamil URL pairs until a distinct localized route strategy and complete translated content are approved.
 
 ## Structured data
@@ -81,12 +86,19 @@ No external Schema.org Validator or Google Rich Results Test was run. Syntactic 
 ## Security audit results
 
 - No database migration, Supabase write, service-role key, paid API, or new public privileged operation was introduced.
-- Build-time queries use the existing public publishable key and RLS-filtered data; the selected SEO projection excludes enquiry/customer/auth records and contact values.
+- Sitemap inventory queries use the existing public publishable key and RLS-filtered data and do not select enquiry/customer/auth rows or contact values. However, prerendered public listing pages include explicitly public listing fields/contacts in HTML and Angular TransferState; those are public by application policy, not private form data.
 - The build output scan found no `SUPABASE_SERVICE_ROLE_KEY`, `service_role`, secret-key pattern, or obsolete GTM container identifier in browser JS/HTML. A single expected GTM loader URL is present in the lazy application code; no landing HTML embeds it.
 - Sitemap paths are canonicalized to the fixed `https://cdm360.in` origin and XML-escaped. JSON-LD escapes `<`, `>`, and `&` before insertion. Slugs are checked against conservative patterns. No SEO admin endpoint or regeneration action exists to privilege-escalate.
 - Every live sitemap URL is public by design; no token/query/private route was present in the sitemap. A semantic/manual PII audit of all published business content was not performed. Existing explicitly public business contact information may appear in public listings.
 - **Residual risk:** static prerendering is a snapshot; unpublishing is not immediate until redeploy/cache invalidation. This is not an RLS bypass, but it is an operational takedown delay.
-- Parsed Angular TransferState from all 74 local prerendered HTML documents: 74 valid state payloads, no state keys matching auth/session/token/profile/user/customer/enquiry/booking/submission. Public business/service projections can contain deliberately public business display/contact data; the audit did not classify the real-world identity of every published contact.
+- Parsed Angular TransferState from all 74 local prerendered HTML documents: 74 valid state payloads, no state keys matching auth/session/token/profile/user/customer/enquiry/booking/submission. Public service records do carry selected listing fields and contacts explicitly flagged public; after unpublishing, previously deployed HTML can retain them until hosting invalidation. The audit did not classify the real-world identity of every published contact.
+
+### Unpublished-content protection status — **NOT COMPLETE / release blocker**
+
+- Existing anonymous RLS policies stop subsequent PostgREST listing reads when listing status is not `published`, provider verification is not `verified`, category/location is inactive, or a contact is not public. This is database-source protection, not proof that all search paths or already-deployed HTML are immediately revoked.
+- Static listing HTML can contain public listing fields, structured data and Angular TransferState. The current SPA fallback returns HTML `200` for removed/unknown paths. No request-time Worker publication guard or purge control is configured in the repository.
+- This run did not test a real unpublish/delete against deployed requests, CDN cache, disabled-JavaScript requests, search/API or structured data after removal. Do not claim these exposures are closed.
+- Immediate protection requires a host-side request-time publication check on HTML/routes and sitemap, or a coordinated edge denylist plus purge workflow. Purging old static URLs alone is insufficient while fallback or public API paths can still reveal the record.
 
 ## Performance results
 
@@ -105,7 +117,9 @@ One unauthenticated Node `fetch` sample per production route (Cloudflare cache H
 | `/businesses` | 200 | 79,099 | 64 ms | 9 ms |
 | `/services/hotel-saradharam-b6bf31a2` | 200 | 236,336 | 72 ms | 11 ms |
 
-These timings are single network observations, not LCP, CLS, INP, Lighthouse, or reproducible lab scores. Final build initial bundle is **981.25 kB raw / 198.42 kB estimated transfer**, over the 550 kB warning budget; component CSS budget warnings remain. No before/after Lighthouse comparison was possible.
+These timings are single network observations, not LCP, CLS, INP, Lighthouse, or reproducible lab scores. Final build initial bundle is **981.25 kB raw / 198.43 kB estimated transfer**, over the 550 kB warning budget. The initial CSS output is mainly Bootstrap 5 (`232,111` source bytes), Bootstrap Icons (`87,008`), and global app styles (`18,660`); initial JS is Angular/application/shared dependencies. Lazy feature routes remain split. Component style warnings are from `tourism.component.scss` (~24.3 kB source), `home-beta.component.scss` (~24.9 kB), `community-hub.component.scss` (~13.6 kB), `account.component.scss` (~15.8 kB), `services.component.scss` (~13.6 kB), and the named inline component styles in the build output. Threshold is 12 kB warning/24 kB error. No component style extraction/refactor was made because it is unrelated/risky without visual E2E coverage.
+
+The installed runtime is Node **26.13.1**, which `ng version` explicitly reports as **unsupported by Angular 21**. `DEP0205` (`module.register()` deprecated) appears during this unsupported runtime build; Angular packages use the module registration path. Added `.nvmrc` targeting Node 24, an Angular-supported LTS line, but Node 24 is unavailable here, so warning removal and a Node-24 rebuild are **not verified**. The bundle budget warnings are genuine measured output, not the deprecation warning.
 
 ## Original master-scope status
 
@@ -118,25 +132,39 @@ These timings are single network observations, not LCP, CLS, INP, Lighthouse, or
 | Category SEO | **Partially completed** | Existing category routes canonicalized and indexability uses eligible listing inventory. No every-category × locality pages or exhaustive editorials. |
 | Business-profile SEO | **Partially completed** | Business directory links to public service listings; no separate stable business profile route or provider slug model. |
 | Tamil/English SEO | **Partially completed** | `ta-IN`/`en-IN` metadata and same-URL localized content. No independent locale URLs/hreflang. |
-| Dynamic sitemap | **Partially completed** | Generated at build from public inventory and guides. No event/schedule/CI deployment hook; live production remains on previous 53-URL snapshot until deploy. |
+| Dynamic sitemap | **Partially completed** | Generated at build from public inventory and guides. No event/schedule/CI deployment hook; local output is 53 URLs but changes are not deployed. |
 | Admin SEO management | **Not implemented** | No `/admin/seo`, title/description editor, audit metrics, or protected regeneration action. |
 | Structured data | **Partially completed** | Existing global/page JSON-LD plus service and tourism entities. No individual JobPosting route or external validator run. |
 | Analytics | **Partially completed** | Consent, route restrictions, GTM IDs and supported workflows preserved; manual GTM tags/route conditions/Enhanced Measurement not remotely verified. |
 | Security | **Partially completed** | No new DB/privilege change; public RLS, path/XML/JSON-LD protections checked. Static takedown/cache-delay risk remains. |
 | Performance | **Partially completed** | Build and HTTP sample measured. No browser/Lighthouse/CWV lab/field metrics available. |
-| Admin/auth/service/job/marketplace regression | **Partially tested** | 150 unit tests pass. No browser E2E, live auth/admin workflow, or booking/manual Supabase integration test was run. |
+| Admin/auth/service/job/marketplace regression | **Partially tested** | 153 unit tests pass. No browser E2E, live auth/admin workflow, or booking/manual Supabase integration test was run. |
 | CI/CD and staging/production deployment | **Blocked/manual** | No CI config or Cloudflare credential/pipeline in repo. Production deploy not performed. |
 
 ## Final validation run
 
-- `npm test -- --watch=false`: **PASS**, 150 tests across 27 files.
+- `npm test -- --watch=false`: **PASS**, 153 tests across 28 files.
 - `npm run test:sitemap`: **PASS**, 10 sitemap/indexability tests.
-- `npm run build`: **PASS**, 74 prerendered routes; local dynamic sitemap 52 URLs. Existing Angular `DEP0205` and bundle/style budget warnings remain.
-- Live sitemap crawl: **PASS for HTTP/canonical/basic metadata** across all 53 URLs in the currently deployed sitemap. The full list is documented in `SEO_URL_VALIDATION.md`; one duplicate snippet pair is the known exception and the fix is local-only.
+- `npm run build`: **PASS**, 74 prerendered routes; local dynamic sitemap 53 URLs. Existing Angular `DEP0205` and bundle/style budget warnings remain.
+- Live sitemap crawl: **PASS for HTTP/canonical/basic metadata** across all 53 URLs in the currently deployed sitemap. The full list is documented in `SEO_URL_VALIDATION.md`; both legitimate auto-rickshaw providers now have unique local metadata, pending deployment.
 - Local structured-data scan: 143 JSON-LD blocks valid, zero duplicate defined IDs within a page, zero rating/review properties, zero script-like injection findings.
 - Live transport sample: one uncached-independent sample by Node `fetch`, Cloudflare cache HIT; results and caveat are in `SEO_URL_VALIDATION.md`.
 - `git diff --check`: passed with only Git line-ending notices.
 - No Lighthouse/browser E2E, Search Console URL Inspection, external schema validator, GTM Preview/Tag Assistant, GA4 DebugView, manual admin/auth/enquiry workflow, production deploy, or database migration was run.
+- No E2E test runner/browser is configured in the repository/environment; no JavaScript-disabled browser test was run.
+
+### Manual configuration checklist
+
+- [ ] Release owner confirms the production Cloudflare account, Workers Static Assets project/name and approved deployment pipeline.
+- [ ] Use Node 24 (`.nvmrc`) in release CI; verify the build on that supported runtime before release.
+- [ ] Review the generated 53-URL sitemap and both provider-qualified metadata snippets.
+- [ ] Decide the maximum content-removal SLA; this static site does not provide immediate revocation.
+- [ ] Before enabling automation, choose a trusted CI runner and provision least-privilege Cloudflare deploy/purge credentials in encrypted secrets, never in Angular or public Supabase config.
+- [ ] Review/apply any narrowly scoped outbox/trigger migration only after explicit approval; choose queue draining through an authenticated scheduled worker/runner.
+- [ ] Configure debounce, lock/lease, bounded retries, failure alerts and last-success marker; test duplicate/concurrent events and interrupted deployment recovery in staging.
+- [ ] With JavaScript disabled, test staging unpublish/delete for direct URL, search/list/category results, JSON-LD, sitemap, public REST and CDN cache. Verify 404/410 where host routing supports it.
+- [ ] In GTM Preview/GA4 DebugView verify consent grant/deny, private-route exclusion, page-view deduplication and tourism events.
+- [ ] Post-release smoke: robots, sitemap, both listing metadata, Tamil raw HTML, interactive English switch, auth/admin/service flows, removed/unknown status and cache behavior.
 
 ## Changed files in this audit pass
 
@@ -144,8 +172,11 @@ These timings are single network observations, not LCP, CLS, INP, Lighthouse, or
 - SEO data/schema: `src/app/core/models/service-listing.ts`, `src/app/core/services/service-directory.service.ts`, `src/app/services/provider-detail/provider-detail.component.ts`, `src/app/services/directory-routes.spec.ts`.
 - Automation/indexability: `scripts/generate-seo-artifacts.mjs`, `scripts/seo-indexability.mjs` and tests, sitemap builder and tests, generated `public/sitemap.xml`, `src/prerender-routes.txt`, and `SEO_INDEXABLE_PATHS`.
 - Reports: `SEO_URL_VALIDATION.md`, `SEO_PRODUCTION_READINESS_AUDIT.md`, and refreshed SEO/analytics reports.
+- Runtime/metadata: `.nvmrc`, `src/app/services/provider-detail/listing-seo-metadata.ts` and its test; `provider-detail.component.ts`.
 
 Incremental recurring software/service cost from this audit: **$0 added** (no npm dependency, paid API, server, database, or new Supabase function). Existing Cloudflare bandwidth/asset quotas still apply; scheduled GitHub/Cloudflare automation is not enabled.
+
+There is no additional recurring cost for the code/build changes. Cost for the recommended automation is **not estimable from repository evidence**: it depends on the existing Cloudflare account plan, selected CI runner and usage, and whether any Supabase database extensions/compute are already included. No paid service is approved or provisioned by this change.
 
 No lockfile, database, Cloudflare deployment config, Google account, or production data was changed.
 
@@ -160,7 +191,7 @@ npm run test:sitemap
 npm run build
 ```
 
-The generated directory is `dist/community-app/browser`. Have the release owner deploy it via the established Cloudflare pipeline only after reviewing the duplicate-title exclusion, sitemap diff, privacy wording, and RLS snapshot. Do not publish a build if `seo:generate` fails.
+Use Node 24 (the repository `.nvmrc` target) for the release build. Current `seo:generate` loads the public Supabase URL/publishable key from `src/environments/environment.ts`; it does not require a service-role key. The generated directory is `dist/community-app/browser`. Have the release owner deploy it via the confirmed Cloudflare Workers Static Assets pipeline only after reviewing the sitemap, metadata and public-data snapshot. Do not publish a build if `seo:generate` fails.
 
 The repository does not define or verify the production release command. If (and only if) the owner confirms this Worker static-assets config is the production target and the release machine has an approved, authenticated Wrangler CLI, the likely direct command is:
 
@@ -168,4 +199,4 @@ The repository does not define or verify the production release command. If (and
 npx wrangler deploy --config wrangler.jsonc
 ```
 
-This command was **not run**; Wrangler is not a project dependency, and the remote account/domain/route binding was not inspected. Prefer the release-owner pipeline if one exists outside the repository. To roll back, redeploy the previous known-good static artifact and purge relevant Cloudflare cache; no database/GTM rollback is required.
+This command was **not run**; Wrangler is not a project dependency, and the remote account/domain/route binding was not inspected. Prefer the release-owner pipeline if one exists outside the repository. No database migration or additional secret is required for this existing static release. Do **not** create the proposed automation token/secrets until the owner selects and approves the CI/deployment design. To roll back, redeploy the previous known-good static artifact and purge relevant Cloudflare cache; no database/GTM rollback is required.

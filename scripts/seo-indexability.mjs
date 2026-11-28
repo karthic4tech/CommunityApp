@@ -12,15 +12,6 @@ export function isIndexablePublicListing(listing) {
     && !PLACEHOLDER_CONTENT_PATTERN.test(providerName);
 }
 
-/** Public title/category pair used to avoid indexing duplicate search snippets. */
-export function publicListingTitleKey(listing) {
-  const categoryId = typeof listing?.category_id === 'string' ? listing.category_id.trim() : '';
-  const title = typeof listing?.title === 'string'
-    ? listing.title.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US')
-    : '';
-  return categoryId && title ? `${categoryId}:${title}` : null;
-}
-
 export function canonicalServiceCategoryPath(category, parent) {
   if (!category || !SLUG_PATTERN.test(category.slug ?? '')) return null;
   if (!category.parent_id) return `/services/category/${category.slug}`;
