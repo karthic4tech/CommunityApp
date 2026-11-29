@@ -26,15 +26,21 @@ function setup({ listings = [listing], categories = [{
   name_en: 'Auto Rickshaw Services',
   name_ta: 'ஆட்டோ ரிக்ஷா சேவை',
   updated_at: '2026-11-20T12:00:00.000Z',
-}], pageHtml = htmlWithState({}), failInventory = false, failStatus = false } = {}) {
+}], pageHtml = htmlWithState({}), failInventory = false, failStatus = false, upstreamStatus = 503, timeout = false, invalidResponse = false } = {}) {
   const requests = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
     const requestUrl = new URL(typeof input === 'string' ? input : input.url);
     requests.push({ url: requestUrl, init });
-    if (failInventory || failStatus) return new Response('failure', { status: 503 });
+    if (timeout) {
+      const error = new Error('request timed out');
+      error.name = 'TimeoutError';
+      throw error;
+    }
+    if (failInventory || failStatus) return Response.json({ code: 'TEST_ERROR', message: 'upstream test failure' }, { status: upstreamStatus });
     if (requestUrl.pathname.endsWith('/service_categories')) return Response.json(categories);
     if (requestUrl.pathname.endsWith('/service_listings')) {
+      if (invalidResponse) return Response.json({ unexpected: true });
       const idFilter = requestUrl.searchParams.get('id');
       if (idFilter?.startsWith('in.(')) {
         const requested = idFilter.slice(4, -1).split(',');
@@ -55,7 +61,7 @@ function setup({ listings = [listing], categories = [{
   };
   const env = {
     SUPABASE_URL: 'https://test-project.supabase.co',
-    SUPABASE_ANON_KEY: 'test-publishable-key',
+    SUPABASE_ANON_KEY: 'sb_publishable_test-key',
     ASSETS: { fetch: async () => new Response(pageHtml, { headers: { 'content-type': 'text/html; charset=utf-8' } }) },
   };
   return {
@@ -76,7 +82,8 @@ test('generates a live, canonical sitemap from eligible public inventory and dis
     assert.match(xml, /https:\/\/cdm360\.in\/services\/viji-auto-rickshaw-aaaaaaaa/);
     assert.match(xml, /<lastmod>2026-11-20<\/lastmod>/);
     assert.equal((xml.match(/<loc>/g) ?? []).length, new Set([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((item) => item[1])).size);
-    assert.equal(fixture.requests.every(({ init }) => init.headers.apikey === 'test-publishable-key'), true);
+    assert.equal(fixture.requests.every(({ init }) => init.headers.apikey === 'sb_publishable_test-key'
+      && !Object.hasOwn(init.headers, 'Authorization')), true);
   } finally {
     fixture.restore();
   }
@@ -154,6 +161,20 @@ test('returns 404 for unpublished/deleted direct detail routes including static 
   }
 });
 
+test('returns 404 for a listing whose provider is not verified', async () => {
+  const unverified = {
+    ...listing,
+    service_providers: { ...listing.service_providers, verification_status: 'pending' },
+  };
+  const fixture = setup({ listings: [unverified], pageHtml: htmlWithState({}) });
+  try {
+    const result = await worker.fetch(new Request('https://cdm360.in/services/viji-auto-rickshaw-aaaaaaaa'), fixture.env);
+    assert.equal(result.status, 404);
+  } finally {
+    fixture.restore();
+  }
+});
+
 test('fails closed when the publication status service cannot be verified', async () => {
   const fixture = setup({ failStatus: true, pageHtml: htmlWithState({}) });
   try {
@@ -184,6 +205,106 @@ test('returns 503 for any prerendered page whose embedded public data cannot be 
     const response = await worker.fetch(new Request('https://cdm360.in/'), fixture.env);
     assert.equal(response.status, 503);
     assert.doesNotMatch(await response.text(), /Public listing/);
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('rejects missing, malformed, and unrecognized Supabase runtime configuration without issuing upstream requests', async () => {
+  for (const overrides of [
+    { SUPABASE_URL: undefined },
+    { SUPABASE_ANON_KEY: undefined },
+    { SUPABASE_URL: 'http://invalid.example' },
+    { SUPABASE_ANON_KEY: 'not-a-supported-key' },
+  ]) {
+    const fixture = setup({ pageHtml: htmlWithState({ 'cdm360.public:listing-slug:viji-auto-rickshaw-aaaaaaaa': listing }) });
+    try {
+      Object.assign(fixture.env, overrides);
+      const result = await worker.fetch(new Request('https://cdm360.in/services/viji-auto-rickshaw-aaaaaaaa'), fixture.env);
+      assert.equal(result.status, 503);
+      assert.equal(fixture.requests.length, 0);
+    } finally {
+      fixture.restore();
+    }
+  }
+});
+
+test('trims runtime configuration and omits bearer auth for publishable keys', async () => {
+  const fixture = setup();
+  try {
+    fixture.env.SUPABASE_URL = '  https://test-project.supabase.co/// ';
+    fixture.env.SUPABASE_ANON_KEY = ' sb_publishable_test-key ';
+    const result = await worker.fetch(new Request('https://cdm360.in/services/viji-auto-rickshaw-aaaaaaaa'), fixture.env);
+    assert.equal(result.status, 200);
+    assert.equal(fixture.requests[0].init.headers.apikey, 'sb_publishable_test-key');
+    assert.equal(Object.hasOwn(fixture.requests[0].init.headers, 'Authorization'), false);
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('uses bearer authorization for a legacy anon JWT', async () => {
+  const fixture = setup();
+  const legacyKey = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature';
+  try {
+    fixture.env.SUPABASE_ANON_KEY = legacyKey;
+    const result = await worker.fetch(new Request('https://cdm360.in/services/viji-auto-rickshaw-aaaaaaaa'), fixture.env);
+    assert.equal(result.status, 200);
+    assert.equal(fixture.requests[0].init.headers.Authorization, `Bearer ${legacyKey}`);
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('fails closed and records structured upstream failures for common Supabase statuses', async () => {
+  for (const upstreamStatus of [400, 401, 403, 429, 500]) {
+    const fixture = setup({ failStatus: true, upstreamStatus });
+    try {
+      const result = await worker.fetch(new Request('https://cdm360.in/services/viji-auto-rickshaw-aaaaaaaa'), fixture.env);
+      assert.equal(result.status, 503, `upstream ${upstreamStatus}`);
+    } finally {
+      fixture.restore();
+    }
+  }
+});
+
+test('fails closed on Supabase timeout and invalid response shape', async () => {
+  for (const options of [{ timeout: true }, { invalidResponse: true }]) {
+    const fixture = setup({ ...options, pageHtml: htmlWithState({ 'cdm360.public:listing-slug:viji-auto-rickshaw-aaaaaaaa': listing }) });
+    try {
+      const result = await worker.fetch(new Request('https://cdm360.in/services/viji-auto-rickshaw-aaaaaaaa'), fixture.env);
+      assert.equal(result.status, 503);
+    } finally {
+      fixture.restore();
+    }
+  }
+});
+
+test('batches large listing verification requests', async () => {
+  const entries = Array.from({ length: 105 }, (_, index) => {
+    const id = `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`;
+    return { id, listingId: id };
+  });
+  const fixture = setup({ pageHtml: htmlWithState({ entries }) });
+  try {
+    const result = await worker.fetch(new Request('https://cdm360.in/'), fixture.env);
+    assert.equal(result.status, 503);
+    assert.deepEqual(fixture.requests.map(({ url }) => url.searchParams.get('id')?.slice(4, -1).split(',').length), [100, 5]);
+    assert.ok(fixture.requests.every(({ url }) => url.toString().length < 7_500));
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('supports HEAD requests for sitemap and verified detail without returning a body', async () => {
+  const fixture = setup({ pageHtml: htmlWithState({}) });
+  try {
+    const sitemap = await worker.fetch(new Request('https://cdm360.in/sitemap.xml', { method: 'HEAD' }), fixture.env);
+    assert.equal(sitemap.status, 200);
+    assert.equal(await sitemap.text(), '');
+    const detail = await worker.fetch(new Request('https://cdm360.in/services/viji-auto-rickshaw-aaaaaaaa', { method: 'HEAD' }), fixture.env);
+    assert.equal(detail.status, 200);
+    assert.equal(await detail.text(), '');
   } finally {
     fixture.restore();
   }
