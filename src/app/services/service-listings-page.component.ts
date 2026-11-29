@@ -1,13 +1,14 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, afterRenderEffect, computed, effect, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, afterRenderEffect, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ServiceCategory } from '../core/models/service-category';
-import { findCategory } from '../core/models/service-listing';
+import { findCategory, ServiceListing } from '../core/models/service-listing';
 import { LanguageService } from '../core/services/language.service';
 import { ServiceCategoryService } from '../core/services/service-category.service';
 import { ListingDirectoryComponent } from './listing-directory/listing-directory.component';
 import { SeoService } from '../core/services/seo.service';
 import { SEO_INDEXABLE_PATHS } from '../core/services/seo-indexable-paths.generated';
+import { accommodationItemListSchema, accommodationPageMetadata } from './accommodation-seo';
 
 interface CategorySelection {
   parent: ServiceCategory;
@@ -44,19 +45,19 @@ interface CategorySelection {
         <header class="listing-page-heading">
           <div class="heading-copy">
             <p class="eyebrow">{{ i18n.language() === 'ta' ? 'உள்ளூர் சேவை' : 'LOCAL SERVICE CATEGORY' }}</p>
-            <h1 #heading tabindex="-1" id="listing-page-title">{{ i18n.language() === 'ta' ? selected.subcategory.nameTamil : selected.subcategory.nameEnglish }}</h1>
+            <h1 #heading tabindex="-1" id="listing-page-title">{{ selected.subcategory.slug === 'lodge-stay' ? (i18n.language() === 'ta' ? 'சிதம்பரத்தில் ஹோட்டல்கள் மற்றும் தங்குமிடங்கள்' : 'Hotels and Places to Stay in Chidambaram') : (i18n.language() === 'ta' ? selected.subcategory.nameTamil : selected.subcategory.nameEnglish) }}</h1>
             <p class="secondary" [lang]="i18n.secondaryLanguage()">{{ i18n.language() === 'ta' ? selected.subcategory.nameEnglish : selected.subcategory.nameTamil }}</p>
             @if (selected.subcategory.description) { <p class="description" [lang]="i18n.language()">{{ selected.subcategory.description }}</p> }
             @if (isAccommodationCategory()) {
               <div class="category-guidance">
-                <p lang="en">Looking for hotels, lodges, rooms, or a place to stay in Chidambaram? Browse published local accommodation listings and contact each provider to confirm room types, rates, availability, and location. If you need a stay near Chidambaram Nataraja Temple, check the property’s distance directly with the provider. CDM 360 helps you find listings; it does not confirm bookings.</p>
-                <p lang="ta">சிதம்பரத்தில் தங்கும் விடுதிகள், ஹோட்டல்கள் அல்லது அறைகளைத் தேடுகிறீர்களா? வெளியிடப்பட்ட உள்ளூர் தங்குமிடப் பட்டியல்களைப் பார்த்து, அறை வகை, கட்டணம், கிடைக்கும் நிலை மற்றும் இருப்பிடத்தை வழங்குநரிடம் உறுதிப்படுத்தவும். சிதம்பரம் நடராஜர் கோவிலுக்கு அருகிலுள்ள தங்குமிடத்தைத் தேடினால், கோவிலிலிருந்து உள்ள தூரத்தை வழங்குநரிடம் நேரடியாகக் கேளுங்கள். CDM 360 பட்டியல்களைக் காட்டுகிறது; முன்பதிவை உறுதிப்படுத்தாது.</p>
+                <p lang="en">Looking for hotels in Chidambaram? Browse published hotel, lodge, room, and stay listings, then contact each provider to confirm room types, rates, availability, and location. Comparing budget hotels or looking for family rooms? Ask providers directly, as these details vary by property. Searching for hotels near Chidambaram Nataraja Temple? Confirm the property’s distance with the provider. For Chidambaram hotel booking, contact the property directly; CDM 360 is a directory, not a booking service.</p>
+                <p lang="ta">சிதம்பரத்தில் தங்கும் விடுதிகள், ஹோட்டல்கள் அல்லது அறைகளைத் தேடுகிறீர்களா? வெளியிடப்பட்ட உள்ளூர் தங்குமிடப் பட்டியல்களைப் பார்த்து, அறை வகை, கட்டணம், கிடைக்கும் நிலை மற்றும் இருப்பிடத்தை வழங்குநரிடம் உறுதிப்படுத்தவும். குறைந்த கட்டண தங்குமிடம் அல்லது குடும்ப அறைகளைத் தேடுகிறீர்களா? ஒவ்வொரு இடத்திலும் விவரங்கள் மாறுபடுவதால் வழங்குநரிடம் நேரடியாகக் கேளுங்கள். சிதம்பரம் நடராஜர் கோவிலுக்கு அருகிலுள்ள ஹோட்டல்களைத் தேடினால், கோவிலிலிருந்து உள்ள தூரத்தை உறுதிப்படுத்தவும். முன்பதிவுக்கு தங்குமிடத்தை நேரடியாகத் தொடர்பு கொள்ளுங்கள்; CDM 360 ஒரு பட்டியல் தளம், முன்பதிவு சேவை அல்ல.</p>
               </div>
             }
           </div>
           <a class="post-job-button" routerLink="/jobs/submit"><i class="bi bi-plus-circle" aria-hidden="true"></i>{{ i18n.language() === 'ta' ? 'புதிய வேலை இடுகையிடவும்' : 'Post New Job' }}</a>
         </header>
-        <app-listing-directory [category]="selected.subcategory" />
+        <app-listing-directory [category]="selected.subcategory" (listingsChange)="onListingsChange($event)" />
       } @else {
         <h1 #heading tabindex="-1" id="listing-page-title">{{ i18n.language() === 'ta' ? 'சேவை கிடைக்கவில்லை' : 'Service not found' }}</h1>
         <p class="state" role="status">{{ i18n.language() === 'ta' ? 'இந்த வகை அல்லது உட்பிரிவு தற்போது கிடைக்கவில்லை.' : 'This category or subcategory is not currently available.' }}</p>
@@ -103,6 +104,7 @@ export class ServiceListingsPageComponent implements OnInit {
   protected readonly isAccommodationCategory = computed(() =>
     this.selection()?.subcategory.slug === 'lodge-stay',
   );
+  private readonly directoryListings = signal<readonly ServiceListing[]>([]);
   private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('heading');
 
   constructor() {
@@ -141,31 +143,34 @@ export class ServiceListingsPageComponent implements OnInit {
             parent: selected.parent.nameEnglish,
             subcategory: selected.subcategory.nameEnglish,
           };
+      const breadcrumbSchema = this.seo.breadcrumbSchema([
+        { name: breadcrumbLabels.home, path: '/' },
+        { name: breadcrumbLabels.services, path: '/services' },
+        { name: breadcrumbLabels.parent, path: `/services/category/${selected.parent.slug}` },
+        { name: breadcrumbLabels.subcategory, path: canonicalPath },
+      ]);
+      const publicAccommodationListings = this.directoryListings();
+      const accommodationWithListings = selected.subcategory.slug === 'lodge-stay'
+        && publicAccommodationListings.length > 0;
+      const accommodationMetadata = accommodationPageMetadata();
       this.seo.update({
-        title: language === 'ta'
-          ? selected.subcategory.slug === 'lodge-stay'
-            ? `சிதம்பரம் ஹோட்டல்கள் மற்றும் தங்குமிடங்கள் | ${categoryName} | நம் சிதம்பரம்`
-            : `${categoryName} | நம் சிதம்பரம்`
-          : selected.subcategory.slug === 'lodge-stay'
-            ? `Hotels & Places to Stay in Chidambaram | ${categoryName} | CDM 360`
+        title: selected.subcategory.slug === 'lodge-stay'
+          ? accommodationMetadata.title
+          : language === 'ta'
+            ? `${categoryName} | நம் சிதம்பரம்`
             : `${categoryName} in Chidambaram | CDM 360`,
-        description: language === 'ta'
-          ? selected.subcategory.slug === 'lodge-stay'
-            ? 'சிதம்பரத்தில் ஹோட்டல்கள், தங்கும் விடுதிகள் மற்றும் அறைகளுக்கான வெளியிடப்பட்ட பட்டியல்களைப் பாருங்கள். கட்டணம், கிடைக்கும் நிலை மற்றும் நடராஜர் கோவிலிலிருந்து உள்ள தூரத்தை வழங்குநரிடம் உறுதிப்படுத்தவும்.'
-            : `சிதம்பரத்தில் ${categoryName} தொடர்பான வெளியிடப்பட்ட உள்ளூர் சேவைகளைப் பாருங்கள். விவரங்களை வழங்குநரிடம் உறுதிப்படுத்தவும்.`
-          : selected.subcategory.slug === 'lodge-stay'
-            ? 'Find hotels, lodges, rooms and places to stay in Chidambaram. Browse published listings and contact providers to confirm rates, availability and distance from Nataraja Temple.'
+        description: selected.subcategory.slug === 'lodge-stay'
+          ? accommodationMetadata.description
+          : language === 'ta'
+            ? `சிதம்பரத்தில் ${categoryName} தொடர்பான வெளியிடப்பட்ட உள்ளூர் சேவைகளைப் பாருங்கள். விவரங்களை வழங்குநரிடம் உறுதிப்படுத்தவும்.`
             : selected.subcategory.description?.trim()
               || `Browse published, verified ${categoryName} listings in Chidambaram. Contact providers to confirm details.`,
         path: canonicalPath,
         robots: isIndexable ? 'index,follow' : 'noindex,follow',
         language,
-        structuredData: this.seo.breadcrumbSchema([
-          { name: breadcrumbLabels.home, path: '/' },
-          { name: breadcrumbLabels.services, path: '/services' },
-          { name: breadcrumbLabels.parent, path: `/services/category/${selected.parent.slug}` },
-          { name: breadcrumbLabels.subcategory, path: canonicalPath },
-        ]),
+        structuredData: accommodationWithListings
+          ? [breadcrumbSchema, accommodationItemListSchema(publicAccommodationListings)]
+          : breadcrumbSchema,
       });
     });
     afterRenderEffect(() => {
@@ -176,5 +181,9 @@ export class ServiceListingsPageComponent implements OnInit {
 
   ngOnInit(): void {
     void this.categories.load();
+  }
+
+  protected onListingsChange(listings: readonly ServiceListing[]): void {
+    this.directoryListings.set(listings);
   }
 }

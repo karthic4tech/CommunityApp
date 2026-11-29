@@ -49,6 +49,10 @@ import { CategoryCardComponent } from './category-card.component';
           </div>
         } @else { <p class="state" role="status">No active service categories are available right now.</p> }
       </section>
+      <section class="stay-preview" aria-labelledby="stay-preview-title">
+        <div><p class="eyebrow">LOCAL ACCOMMODATION</p><h2 id="stay-preview-title">Hotels and places to stay in Chidambaram</h2><p>Browse published hotel and lodge listings, then confirm room details directly with each provider.</p></div>
+        <a class="section-link" routerLink="/services/transport-tourism-services/lodge-stay">Explore Chidambaram stays <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </section>
     </div>
   `,
   styles: `
@@ -67,11 +71,14 @@ import { CategoryCardComponent } from './category-card.component';
     .shortcut { display:flex; align-items:center; gap:.5rem; min-width:0; min-height:54px; padding:.55rem .65rem; border:1px solid var(--cdm-border); border-radius:10px; color:var(--cdm-navy); background:#fff; font-size:.76rem; font-weight:700; text-decoration:none; transition:border-color .15s ease,transform .15s ease; }
     .shortcut:hover { transform:translateY(-1px); border-color:var(--home-saffron); }.shortcut > span:nth-child(2) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.shortcut > i:last-child { margin-left:auto; color:var(--cdm-muted); font-size:.78rem; }
     .shortcut-icon { display:grid; place-items:center; flex:0 0 30px; width:30px; height:30px; border-radius:8px; color:var(--cdm-royal-blue); background:var(--home-saffron-light); font-size:.92rem; }.shortcut.emergency { border-color:var(--cdm-form-danger); }.shortcut.emergency .shortcut-icon { color:var(--cdm-form-danger); background:var(--cdm-page); }
-    .essential-preview { padding:0 0 1.8rem; border-bottom:1px solid var(--cdm-border); }.all-preview { padding:0; }.category-grid { align-items:stretch; }
+     .essential-preview { padding:0 0 1.8rem; border-bottom:1px solid var(--cdm-border); }.all-preview { padding:0; }.category-grid { align-items:stretch; }
+     .stay-preview { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.2rem; border:1px solid var(--cdm-border); border-radius:14px; background:#fff; }
+     .stay-preview h2 { margin:0; color:var(--cdm-navy); font-size:1.2rem; }
+     .stay-preview p:not(.eyebrow) { margin:.35rem 0 0; color:var(--cdm-muted); line-height:1.6; }
     .state { margin:0; padding:1rem; border:1px solid var(--cdm-border); border-radius:10px; color:var(--cdm-muted); background:#fff; }
     :is(a,button):focus-visible { outline:3px solid color-mix(in srgb, var(--home-saffron) 50%, transparent); outline-offset:3px; }
     @media(max-width:850px) { .shortcut-strip { grid-template-columns:repeat(4,minmax(0,1fr)); } }
-    @media(max-width:600px) { .discovery-preview { width:calc(100% - 1.5rem); gap:1.5rem; padding:1.5rem 0 2rem; }.section-heading { align-items:flex-start; flex-direction:column; }.section-link { align-self:flex-start; }.shortcut-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }.shortcut { font-size:.72rem; }.quick-section { padding:.9rem; } }
+     @media(max-width:600px) { .discovery-preview { width:calc(100% - 1.5rem); gap:1.5rem; padding:1.5rem 0 2rem; }.section-heading { align-items:flex-start; flex-direction:column; }.section-link { align-self:flex-start; }.shortcut-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }.shortcut { font-size:.72rem; }.quick-section { padding:.9rem; }.stay-preview { align-items:flex-start; flex-direction:column; } }
     @media(prefers-reduced-motion:reduce) { .shortcut { transition:none; } }
   `,
 })

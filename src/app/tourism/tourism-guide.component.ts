@@ -75,7 +75,7 @@ import { TOURISM_GUIDES } from './tourism-guide-content';
 
           <nav class="related-links" [attr.aria-label]="isTamil() ? 'தொடர்புடைய உள்ளூர் சேவைகள்' : 'Related local services'">
             <a class="primary-link" routerLink="/services">{{ isTamil() ? 'உள்ளூர் சேவைகளைப் பாருங்கள்' : 'Browse local services' }}</a>
-            <a routerLink="/services/transport-tourism-services/lodge-stay">{{ isTamil() ? 'வெளியிடப்பட்ட தங்குமிடப் பட்டியல்கள்' : 'Published stay listings' }}</a>
+            <a routerLink="/services/transport-tourism-services/lodge-stay">{{ isTamil() ? 'கோவில் வருகைக்கான தங்குமிடப் பட்டியல்கள்' : 'Find accommodation for your temple visit' }}</a>
             <a routerLink="/tourism">{{ isTamil() ? 'சுற்றுலா வழிகாட்டிக்குத் திரும்பு' : 'Back to the tourism guide' }}</a>
           </nav>
         </article>

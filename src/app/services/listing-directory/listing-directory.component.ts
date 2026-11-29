@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ServiceCategory } from '../../core/models/service-category';
-import { DirectoryLocation, DirectoryPage, locationOptions, locationSearchOptions } from '../../core/models/service-listing';
+import { DirectoryLocation, DirectoryPage, ServiceListing, locationOptions, locationSearchOptions } from '../../core/models/service-listing';
 import { LanguageService } from '../../core/services/language.service';
 import { ServiceDirectoryService } from '../../core/services/service-directory.service';
 import { ListingSummaryComponent } from '../listing-summary/listing-summary.component';
@@ -16,7 +16,7 @@ import { SearchableSelectComponent } from '../../shared/components/searchable-se
   template: `
     <section class="listing-directory" aria-labelledby="directory-title" [attr.aria-busy]="loading()">
       <header class="directory-header">
-        <div><p class="eyebrow">{{ i18n.language() === 'ta' ? 'உள்ளூர் அடைவு' : 'LOCAL DIRECTORY' }}</p><h2 id="directory-title">{{ i18n.language() === 'ta' ? 'உள்ளூர் சேவை வழங்குநர்கள்' : 'Local service providers' }}</h2></div>
+        <div><p class="eyebrow">{{ i18n.language() === 'ta' ? 'உள்ளூர் அடைவு' : 'LOCAL DIRECTORY' }}</p><h2 id="directory-title">{{ category().slug === 'lodge-stay' ? (i18n.language() === 'ta' ? 'வெளியிடப்பட்ட ஹோட்டல் மற்றும் தங்குமிடப் பட்டியல்கள்' : 'Published hotel and accommodation listings') : (i18n.language() === 'ta' ? 'உள்ளூர் சேவை வழங்குநர்கள்' : 'Local service providers') }}</h2></div>
         @if (!loading() && !error() && result().listings.length) { <span class="result-count" aria-live="polite">{{ result().listings.length }} {{ i18n.language() === 'ta' ? 'இந்தப் பக்கத்தில்' : 'on this page' }}</span> }
       </header>
       <form class="directory-search cdm-form" [formGroup]="form" (ngSubmit)="apply()">
@@ -62,6 +62,7 @@ import { SearchableSelectComponent } from '../../shared/components/searchable-se
 })
 export class ListingDirectoryComponent {
   readonly category = input.required<ServiceCategory>();
+  readonly listingsChange = output<readonly ServiceListing[]>();
   protected readonly i18n = inject(LanguageService);
   private readonly directory = inject(ServiceDirectoryService);
   private readonly route = inject(ActivatedRoute);
@@ -93,6 +94,7 @@ export class ListingDirectoryComponent {
       this.loading.set(true);
       this.error.set(false);
       this.result.set({ listings: [], hasMore: false });
+      this.listingsChange.emit([]);
       let current = true;
       onCleanup(() => { current = false; });
       this.locationRequest ??= this.directory.locations().catch(error => { this.locationRequest = undefined; throw error; });
@@ -105,7 +107,10 @@ export class ListingDirectoryComponent {
           throw new Error('Invalid location');
         }
         const result = await this.directory.search(categoryId, selectedLocation || null, keyword, page);
-        if (current) this.result.set(result);
+        if (current) {
+          this.result.set(result);
+          this.listingsChange.emit(result.listings);
+        }
       }).catch(() => { if (current) this.error.set(true); })
         .finally(() => { if (current) this.loading.set(false); });
     });
