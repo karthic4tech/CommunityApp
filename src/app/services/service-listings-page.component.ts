@@ -47,6 +47,12 @@ interface CategorySelection {
             <h1 #heading tabindex="-1" id="listing-page-title">{{ i18n.language() === 'ta' ? selected.subcategory.nameTamil : selected.subcategory.nameEnglish }}</h1>
             <p class="secondary" [lang]="i18n.secondaryLanguage()">{{ i18n.language() === 'ta' ? selected.subcategory.nameEnglish : selected.subcategory.nameTamil }}</p>
             @if (selected.subcategory.description) { <p class="description" [lang]="i18n.language()">{{ selected.subcategory.description }}</p> }
+            @if (isAccommodationCategory()) {
+              <div class="category-guidance">
+                <p lang="en">Looking for hotels, lodges, rooms, or a place to stay in Chidambaram? Browse published local accommodation listings and contact each provider to confirm room types, rates, availability, and location. If you need a stay near Chidambaram Nataraja Temple, check the property’s distance directly with the provider. CDM 360 helps you find listings; it does not confirm bookings.</p>
+                <p lang="ta">சிதம்பரத்தில் தங்கும் விடுதிகள், ஹோட்டல்கள் அல்லது அறைகளைத் தேடுகிறீர்களா? வெளியிடப்பட்ட உள்ளூர் தங்குமிடப் பட்டியல்களைப் பார்த்து, அறை வகை, கட்டணம், கிடைக்கும் நிலை மற்றும் இருப்பிடத்தை வழங்குநரிடம் உறுதிப்படுத்தவும். சிதம்பரம் நடராஜர் கோவிலுக்கு அருகிலுள்ள தங்குமிடத்தைத் தேடினால், கோவிலிலிருந்து உள்ள தூரத்தை வழங்குநரிடம் நேரடியாகக் கேளுங்கள். CDM 360 பட்டியல்களைக் காட்டுகிறது; முன்பதிவை உறுதிப்படுத்தாது.</p>
+              </div>
+            }
           </div>
           <a class="post-job-button" routerLink="/jobs/submit"><i class="bi bi-plus-circle" aria-hidden="true"></i>{{ i18n.language() === 'ta' ? 'புதிய வேலை இடுகையிடவும்' : 'Post New Job' }}</a>
         </header>
@@ -70,7 +76,9 @@ interface CategorySelection {
     .post-job-button:hover { background:var(--cdm-navy); color:var(--cdm-white); }
     .eyebrow { margin:0 0 .4rem; color:var(--cdm-royal-blue); font-size:.72rem; font-weight:800; letter-spacing:.12em; }
     h1 { color:var(--cdm-navy); font-size:clamp(1.55rem,3vw,2rem); margin:0; overflow-wrap:anywhere; }
-    .secondary, .description { color:var(--cdm-muted); line-height:1.7; }
+     .secondary, .description, .category-guidance { color:var(--cdm-muted); line-height:1.7; }
+     .category-guidance { max-width:72ch; margin:.75rem 0 0; }
+     .category-guidance p { margin:.45rem 0 0; }
     .secondary { margin:.3rem 0 0; }
     .description { margin:.5rem 0 0; white-space:pre-line; }
     .state { display:flex; align-items:center; flex-wrap:wrap; gap:.75rem; margin:1rem 0; padding:1rem 1.15rem; border:1px solid var(--cdm-border); border-radius:13px; background:white; color:var(--cdm-muted); line-height:1.7; }
@@ -92,6 +100,9 @@ export class ServiceListingsPageComponent implements OnInit {
     const subcategory = parent?.subcategories.find(category => category.slug === subcategorySlug);
     return parent && subcategory ? { parent, subcategory } : undefined;
   });
+  protected readonly isAccommodationCategory = computed(() =>
+    this.selection()?.subcategory.slug === 'lodge-stay',
+  );
   private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('heading');
 
   constructor() {
@@ -132,12 +143,20 @@ export class ServiceListingsPageComponent implements OnInit {
           };
       this.seo.update({
         title: language === 'ta'
-          ? `${categoryName} | நம் சிதம்பரம்`
-          : `${categoryName} in Chidambaram | CDM 360`,
+          ? selected.subcategory.slug === 'lodge-stay'
+            ? `சிதம்பரம் ஹோட்டல்கள் மற்றும் தங்குமிடங்கள் | ${categoryName} | நம் சிதம்பரம்`
+            : `${categoryName} | நம் சிதம்பரம்`
+          : selected.subcategory.slug === 'lodge-stay'
+            ? `Hotels & Places to Stay in Chidambaram | ${categoryName} | CDM 360`
+            : `${categoryName} in Chidambaram | CDM 360`,
         description: language === 'ta'
-          ? `சிதம்பரத்தில் ${categoryName} தொடர்பான வெளியிடப்பட்ட உள்ளூர் சேவைகளைப் பாருங்கள். விவரங்களை வழங்குநரிடம் உறுதிப்படுத்தவும்.`
-          : selected.subcategory.description?.trim()
-            || `Browse published, verified ${categoryName} listings in Chidambaram. Contact providers to confirm details.`,
+          ? selected.subcategory.slug === 'lodge-stay'
+            ? 'சிதம்பரத்தில் ஹோட்டல்கள், தங்கும் விடுதிகள் மற்றும் அறைகளுக்கான வெளியிடப்பட்ட பட்டியல்களைப் பாருங்கள். கட்டணம், கிடைக்கும் நிலை மற்றும் நடராஜர் கோவிலிலிருந்து உள்ள தூரத்தை வழங்குநரிடம் உறுதிப்படுத்தவும்.'
+            : `சிதம்பரத்தில் ${categoryName} தொடர்பான வெளியிடப்பட்ட உள்ளூர் சேவைகளைப் பாருங்கள். விவரங்களை வழங்குநரிடம் உறுதிப்படுத்தவும்.`
+          : selected.subcategory.slug === 'lodge-stay'
+            ? 'Find hotels, lodges, rooms and places to stay in Chidambaram. Browse published listings and contact providers to confirm rates, availability and distance from Nataraja Temple.'
+            : selected.subcategory.description?.trim()
+              || `Browse published, verified ${categoryName} listings in Chidambaram. Contact providers to confirm details.`,
         path: canonicalPath,
         robots: isIndexable ? 'index,follow' : 'noindex,follow',
         language,

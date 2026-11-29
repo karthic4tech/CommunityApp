@@ -26,7 +26,7 @@ function setup({ listings = [listing], categories = [{
   name_en: 'Auto Rickshaw Services',
   name_ta: 'ஆட்டோ ரிக்ஷா சேவை',
   updated_at: '2026-11-20T12:00:00.000Z',
-}], pageHtml = htmlWithState({}), failInventory = false, failStatus = false, upstreamStatus = 503, timeout = false, invalidResponse = false } = {}) {
+}], pageHtml = htmlWithState({}), failInventory = false, failStatus = false, upstreamStatus = 503, timeout = false, invalidResponse = false, assetStatus = 200, assetThrows = false } = {}) {
   const requests = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
@@ -62,7 +62,10 @@ function setup({ listings = [listing], categories = [{
   const env = {
     SUPABASE_URL: 'https://test-project.supabase.co',
     SUPABASE_ANON_KEY: 'sb_publishable_test-key',
-    ASSETS: { fetch: async () => new Response(pageHtml, { headers: { 'content-type': 'text/html; charset=utf-8' } }) },
+    ASSETS: { fetch: async () => {
+      if (assetThrows) throw new Error('test asset fetch failed');
+      return new Response(pageHtml, { status: assetStatus, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    } },
   };
   return {
     env,
@@ -94,6 +97,7 @@ test('returns 503, not an empty successful sitemap, when Supabase inventory is u
   try {
     const response = await worker.fetch(new Request('https://cdm360.in/sitemap.xml'), fixture.env);
     assert.equal(response.status, 503);
+    assert.equal(response.headers.get('x-cdm-diagnostic-code'), 'SEO-SITEMAP-DEPENDENCY-503');
     assert.equal(await response.text(), 'Sitemap temporarily unavailable.');
   } finally {
     fixture.restore();
@@ -180,6 +184,7 @@ test('fails closed when the publication status service cannot be verified', asyn
   try {
     const response = await worker.fetch(new Request('https://cdm360.in/services/viji-auto-rickshaw-aaaaaaaa'), fixture.env);
     assert.equal(response.status, 503);
+    assert.equal(response.headers.get('x-cdm-diagnostic-code'), 'SEO-PUBLICATION-CHECK-503');
     assert.doesNotMatch(await response.text(), /Public listing/);
   } finally {
     fixture.restore();
@@ -192,9 +197,38 @@ test('does not serve an aggregate prerender containing a now-unpublished listing
   try {
     const response = await worker.fetch(new Request('https://cdm360.in/'), fixture.env);
     assert.equal(response.status, 503);
+    assert.equal(response.headers.get('x-cdm-diagnostic-code'), 'SEO-AGGREGATE-PUBLICATION-MISMATCH-503');
     assert.doesNotMatch(await response.text(), /Public listing/);
   } finally {
     fixture.restore();
+  }
+});
+
+test('adds an opaque diagnostic code when the static asset binding is unavailable', async () => {
+  const fixture = setup();
+  try {
+    delete fixture.env.ASSETS;
+    const result = await worker.fetch(new Request('https://cdm360.in/'), fixture.env);
+    assert.equal(result.status, 503);
+    assert.equal(result.headers.get('x-cdm-diagnostic-code'), 'SEO-ASSETS-BINDING-503');
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('diagnoses static asset 503 responses and fetch exceptions', async () => {
+  for (const [options, expectedCode] of [
+    [{ assetStatus: 503 }, 'SEO-ASSETS-UPSTREAM-503'],
+    [{ assetThrows: true }, 'SEO-ASSETS-FETCH-503'],
+  ]) {
+    const fixture = setup(options);
+    try {
+      const result = await worker.fetch(new Request('https://cdm360.in/'), fixture.env);
+      assert.equal(result.status, 503);
+      assert.equal(result.headers.get('x-cdm-diagnostic-code'), expectedCode);
+    } finally {
+      fixture.restore();
+    }
   }
 });
 
@@ -204,7 +238,19 @@ test('returns 503 for any prerendered page whose embedded public data cannot be 
   try {
     const response = await worker.fetch(new Request('https://cdm360.in/'), fixture.env);
     assert.equal(response.status, 503);
+    assert.equal(response.headers.get('x-cdm-diagnostic-code'), 'SEO-PUBLICATION-CHECK-503');
     assert.doesNotMatch(await response.text(), /Public listing/);
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('returns a distinct diagnostic code for malformed prerender state', async () => {
+  const fixture = setup({ pageHtml: '<script id="ng-state" type="application/json">{not-json}</script>' });
+  try {
+    const result = await worker.fetch(new Request('https://cdm360.in/'), fixture.env);
+    assert.equal(result.status, 503);
+    assert.equal(result.headers.get('x-cdm-diagnostic-code'), 'SEO-HTML-STATE-503');
   } finally {
     fixture.restore();
   }

@@ -13,16 +13,18 @@ const STATIC_PATHS = [
   ...ADDITIONAL_SEO_PATHS,
 ];
 
-function response(body, status, contentType = 'text/plain; charset=utf-8') {
+function response(body, status, contentType = 'text/plain; charset=utf-8', diagnosticCode) {
+  const headers = {
+    'Content-Type': contentType,
+    'Cache-Control': 'no-store, max-age=0',
+    'CDN-Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  };
+  if (diagnosticCode) headers['X-CDM-Diagnostic-Code'] = diagnosticCode;
   return new Response(body, {
     status,
-    headers: {
-      'Content-Type': contentType,
-      'Cache-Control': 'no-store, max-age=0',
-      'CDN-Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-    },
+    headers,
   });
 }
 
@@ -44,8 +46,19 @@ function logException(event, error, details = {}) {
     ...details,
     errorName: error instanceof Error ? error.name : 'UnknownError',
     errorMessage: safeMessage(error instanceof Error ? error.message : error),
+    ...(typeof error?.code === 'string' ? { errorCode: error.code } : {}),
     ...(error?.httpStatus ? { upstreamHttpStatus: error.httpStatus } : {}),
     ...(error?.postgrestCode ? { postgrestCode: error.postgrestCode } : {}),
+  }));
+}
+
+function logDiagnostic(code, request, path, listingCount = 0) {
+  console.warn(JSON.stringify({
+    event: 'seo-response-diagnostic',
+    diagnosticCode: code,
+    requestPath: path,
+    listingCount,
+    requestId: requestId(request),
   }));
 }
 
@@ -87,7 +100,17 @@ function supabaseHeaders(key, keyType) {
 
 async function logSupabaseFailure(response, functionName, path, listingCount, durationMs, request) {
   let body = {};
-  try { body = await response.clone().json(); } catch { /* Error body may not be JSON. */ }
+  try {
+    body = await response.clone().json();
+  } catch (error) {
+    logException('seo-supabase-error-body-unparseable', error, {
+      functionName,
+      requestPath: path,
+      upstreamHttpStatus: response.status,
+      listingCount,
+      requestId: requestId(request),
+    });
+  }
   const error = Object.assign(new Error(safeMessage(body.message ?? response.statusText ?? 'Supabase request failed')), {
     httpStatus: response.status,
     postgrestCode: typeof body.code === 'string' ? body.code : null,
@@ -111,10 +134,21 @@ async function fetchRows(env, table, params, request) {
     query.set('limit', String(PAGE_SIZE));
     query.set('offset', String(offset));
     const requestUrl = `${url}/rest/v1/${table}?${query}`;
-    if (requestUrl.length > 7_500) throw new Error(`Supabase request URL exceeds safe length (${requestUrl.length}).`);
+    if (requestUrl.length > 7_500) {
+      const error = new Error(`Supabase request URL exceeds safe length (${requestUrl.length}).`);
+      logException('seo-supabase-query-too-long', error, {
+        functionName: 'fetchRows',
+        requestPath: path,
+        listingCount: rows.length,
+        urlLength: requestUrl.length,
+        requestId: requestId(request),
+      });
+      throw error;
+    }
     let result;
     const startedAt = Date.now();
     try {
+      console.info(JSON.stringify({ event: 'seo-supabase-request-start', functionName: 'fetchRows', requestPath: path, requestId: requestId(request), urlLength: requestUrl.length }));
       result = await fetch(requestUrl, {
         headers: { ...supabaseHeaders(key, keyType), Range: `${offset}-${offset + PAGE_SIZE - 1}` },
         signal: AbortSignal.timeout(10_000),
@@ -126,6 +160,7 @@ async function fetchRows(env, table, params, request) {
     if (!result.ok) {
       throw await logSupabaseFailure(result, 'fetchRows', path, rows.length, Date.now() - startedAt, request);
     }
+    console.info(JSON.stringify({ event: 'seo-supabase-response', functionName: 'fetchRows', requestPath: path, httpStatus: result.status, durationMs: Date.now() - startedAt, listingCount: rows.length, requestId: requestId(request) }));
     const page = await result.json();
     if (!Array.isArray(page)) throw new Error('Public inventory response was invalid.');
     if (rows.length + page.length > MAX_PUBLIC_ROWS) throw new Error('Public inventory exceeds the configured row bound.');
@@ -156,12 +191,19 @@ async function publishedRowsByIds(env, ids, request) {
   const { url, key, keyType } = dependencies(env, { requestPath: path, requestId: requestId(request) });
   const requestUrl = `${url}/rest/v1/service_listings?${query}`;
   if (requestUrl.length > 7_500) {
-    console.error(JSON.stringify({ event: 'seo-supabase-query-too-long', httpStatus: null, postgrestCode: null, errorMessage: 'Query URL exceeds safe length', requestPath: '/rest/v1/service_listings', listingCount: validIds.length, urlLength: requestUrl.length }));
+    console.error(JSON.stringify({
+      event: 'seo-supabase-query-too-long',
+      requestPath: path,
+      listingCount: validIds.length,
+      urlLength: requestUrl.length,
+      requestId: requestId(request),
+    }));
     throw new Error('Publication check query URL exceeds safe length.');
   }
   let result;
   const startedAt = Date.now();
   try {
+    console.info(JSON.stringify({ event: 'seo-supabase-request-start', functionName: 'publishedRowsByIds', requestPath: path, requestId: requestId(request), listingCount: validIds.length, urlLength: requestUrl.length }));
     result = await fetch(requestUrl, {
       headers: supabaseHeaders(key, keyType),
       signal: AbortSignal.timeout(8_000),
@@ -171,6 +213,7 @@ async function publishedRowsByIds(env, ids, request) {
     throw error;
   }
   if (!result.ok) throw await logSupabaseFailure(result, 'publishedRowsByIds', path, validIds.length, Date.now() - startedAt, request);
+  console.info(JSON.stringify({ event: 'seo-supabase-response', functionName: 'publishedRowsByIds', requestPath: path, httpStatus: result.status, durationMs: Date.now() - startedAt, listingCount: validIds.length, requestId: requestId(request) }));
   const data = await result.json();
   if (!Array.isArray(data)) throw new Error('Publication check response was invalid.');
   return data;
@@ -271,14 +314,15 @@ async function serveSitemap(request, env, path) {
     return sitemapResponse(buildSitemapXml(entries.slice(start, start + SITEMAP_PAGE_SIZE)));
   } catch (error) {
     logException('seo-sitemap-failed', error, { functionName: 'serveSitemap', requestPath: path, requestId: requestId(request) });
-    return response('Sitemap temporarily unavailable.', 503);
+    return response('Sitemap temporarily unavailable.', 503, undefined, 'SEO-SITEMAP-DEPENDENCY-503');
   }
 }
 
-function normalizedPath(pathname) {
+function normalizedPath(pathname, request) {
   try {
     return `/${pathname.split('/').filter(Boolean).map((segment) => decodeURIComponent(segment)).join('/')}`;
-  } catch {
+  } catch (error) {
+    logException('seo-path-normalization-failed', error, { functionName: 'normalizedPath', requestPath: pathname, requestId: requestId(request) });
     return null;
   }
 }
@@ -312,6 +356,7 @@ async function publishedDetail(env, route, request) {
   let result;
   const startedAt = Date.now();
   try {
+    console.info(JSON.stringify({ event: 'seo-supabase-request-start', functionName: 'publishedDetail', requestPath: path, requestId: requestId(request), listingCount: 1, urlLength: requestUrl.length }));
     result = await fetch(requestUrl, {
       headers: supabaseHeaders(key, keyType),
       signal: AbortSignal.timeout(8_000),
@@ -321,6 +366,7 @@ async function publishedDetail(env, route, request) {
     throw error;
   }
   if (!result.ok) throw await logSupabaseFailure(result, 'publishedDetail', path, 1, Date.now() - startedAt, request);
+  console.info(JSON.stringify({ event: 'seo-supabase-response', functionName: 'publishedDetail', requestPath: path, httpStatus: result.status, durationMs: Date.now() - startedAt, listingCount: 1, requestId: requestId(request) }));
   const rows = await result.json();
   if (!Array.isArray(rows)) throw new Error('Publication check response was invalid.');
   return rows[0] ?? null;
@@ -343,13 +389,14 @@ function collectListingIds(value, output = new Set()) {
   return output;
 }
 
-function listingState(html) {
+function listingState(html, request, path) {
   const match = /<script\b(?=[^>]*\bid=["']ng-state["'])(?=[^>]*\btype=["']application\/json["'])[^>]*>([\s\S]*?)<\/script>/i.exec(html);
   if (!match) return { ids: [], foundState: false, valid: true };
   try {
     const state = JSON.parse(match[1]);
     return { ids: [...collectListingIds(state)], foundState: true, valid: true };
-  } catch {
+  } catch (error) {
+    logException('seo-prerender-state-parse-failed', error, { functionName: 'listingState', requestPath: path, requestId: requestId(request) });
     return { ids: [], foundState: true, valid: false };
   }
 }
@@ -360,26 +407,35 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
   if (!contentType.toLowerCase().includes('text/html')) return responseFromAssets;
 
   const html = await responseFromAssets.text();
-  const parsed = listingState(html);
+  const parsed = listingState(html, request, path);
   const route = detailRoute(path);
   const listingLinkPresent = /href=["']\/services\/[a-z0-9-]+-[a-f0-9]{8}(?:[/?#"])/i.test(html)
     || /href=["']\/providers\/[0-9a-f]{8}-[0-9a-f-]{27}(?:[/?#"])/i.test(html);
   if (!parsed.valid || (listingLinkPresent && !parsed.foundState)) {
-    return response('Page data could not be safely verified.', 503);
+    const diagnosticCode = 'SEO-HTML-STATE-503';
+    logDiagnostic(diagnosticCode, request, path);
+    return response('Page data could not be safely verified.', 503, undefined, diagnosticCode);
   }
 
   try {
     if (route) {
       const published = await publishedDetail(env, route, request);
       if (!published) return response('Not found.', 404);
-      if (parsed.ids.length && !parsed.ids.includes(published.id)) return response('Page content is being refreshed.', 503);
+      if (parsed.ids.length && !parsed.ids.includes(published.id)) {
+        const diagnosticCode = 'SEO-DETAIL-STATE-MISMATCH-503';
+        logDiagnostic(diagnosticCode, request, path, parsed.ids.length);
+        return response('Page content is being refreshed.', 503, undefined, diagnosticCode);
+      }
     }
 
     if (parsed.ids.length) {
       const currentlyPublished = await publishedRowsByIds(env, parsed.ids, request);
       const ids = new Set(currentlyPublished.map((listing) => listing.id));
       if (parsed.ids.some((id) => !ids.has(id))) {
-        return route ? response('Not found.', 404) : response('Page content is being refreshed.', 503);
+        if (route) return response('Not found.', 404);
+        const diagnosticCode = 'SEO-AGGREGATE-PUBLICATION-MISMATCH-503';
+        logDiagnostic(diagnosticCode, request, path, parsed.ids.length);
+        return response('Page content is being refreshed.', 503, undefined, diagnosticCode);
       }
     }
   } catch (error) {
@@ -390,7 +446,7 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
       durationMs: Date.now() - startedAt,
       requestId: requestId(request),
     });
-    return response('Page temporarily unavailable.', 503);
+    return response('Page temporarily unavailable.', 503, undefined, 'SEO-PUBLICATION-CHECK-503');
   }
 
   const headers = new Headers(responseFromAssets.headers);
@@ -408,7 +464,7 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const path = normalizedPath(url.pathname);
+    const path = normalizedPath(url.pathname, request);
     if (!path) return response('Bad request.', 400);
     if (path === '/sitemap.xml' || /^\/sitemap-\d+\.xml$/.test(path)) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -418,8 +474,31 @@ export default {
     }
 
     const assets = env.ASSETS;
-    if (!assets || typeof assets.fetch !== 'function') return response('Static assets are unavailable.', 503);
-    const assetResponse = await assets.fetch(request);
+    if (!assets || typeof assets.fetch !== 'function') {
+      const diagnosticCode = 'SEO-ASSETS-BINDING-503';
+      logDiagnostic(diagnosticCode, request, path);
+      return response('Static assets are unavailable.', 503, undefined, diagnosticCode);
+    }
+    let assetResponse;
+    try {
+      assetResponse = await assets.fetch(request);
+    } catch (error) {
+      logException('seo-assets-fetch-failed', error, { functionName: 'fetch', requestPath: path, requestId: requestId(request) });
+      return response('Static assets are temporarily unavailable.', 503, undefined, 'SEO-ASSETS-FETCH-503');
+    }
+    if (assetResponse.status === 503) {
+      const diagnosticCode = 'SEO-ASSETS-UPSTREAM-503';
+      logDiagnostic(diagnosticCode, request, path);
+      const headers = new Headers(assetResponse.headers);
+      headers.set('X-CDM-Diagnostic-Code', diagnosticCode);
+      headers.set('X-Content-Type-Options', 'nosniff');
+      headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+      return new Response(request.method === 'HEAD' ? null : assetResponse.body, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers,
+      });
+    }
     return validateRenderedHtml(env, request, assetResponse, path);
   },
 };

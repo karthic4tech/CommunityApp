@@ -27,6 +27,11 @@ export const SEO_DIRECTORY_LINKS: readonly SeoDirectoryLink[] = [
     "nameTamil": "கட்டிட ஒப்பந்ததாரர்கள்"
   },
   {
+    "path": "/services/vehicle-services/car-accessories",
+    "nameEnglish": "Car Accessories",
+    "nameTamil": "மகிழுந்து உதிரிபாகங்கள்"
+  },
+  {
     "path": "/services/category/food-restaurant-services",
     "nameEnglish": "Food & Restaurant Services",
     "nameTamil": "உணவு மற்றும் உணவகச் சேவைகள்"

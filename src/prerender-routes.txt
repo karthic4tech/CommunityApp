@@ -15,6 +15,7 @@
 /services/category/appliance-repair
 /services/category/auto-rickshaw-services
 /services/category/building-contractors
+/services/category/car-accessories
 /services/category/food-restaurant-services
 /services/category/funeral-death-related-services
 /services/category/hearse-transport
@@ -43,6 +44,7 @@
 /services/food-restaurant-services/restaurants
 /services/franch-express-courier-9a1761ac
 /services/funeral-death-related-services/hearse-transport
+/services/hi-look-car-accessories-85ad9dd1
 /services/home-services/appliance-repair
 /services/home-services/refrigerator-repair
 /services/honest-ambulance-service-722e0680
@@ -50,6 +52,7 @@
 /services/hotel-saradharam-b6bf31a2
 /services/house-construction-services/building-contractors
 /services/insurance-services-77ed50cc
+/services/jawahar-lodge-210d1475
 /services/jobs-professional-services/insurance-services
 /services/marriage-services/60th-wedding-anniversary
 /services/marriage-services/wedding-decoration
@@ -62,10 +65,12 @@
 /services/surya-magalir-tailoring-institute-d44b7e40
 /services/swastikh-stays-d6d9a498
 /services/swathi-maavu-kadai-1679c576
+/services/thillai-mangrove-stay-7176ade8
 /services/transport-tourism-services/lodge-stay
 /services/two-wheeler-service-4ecf5b52
 /services/vandayar-hotel-67fa829f
 /services/vehicle-services/auto-rickshaw-services
+/services/vehicle-services/car-accessories
 /services/vehicle-services/two-wheeler-repair
 /services/vehicle-services/vehicle-mechanic-service
 /services/vms-garlands-flower-244bbead
