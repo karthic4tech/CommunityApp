@@ -29,10 +29,26 @@ function response(body, status, contentType = 'text/plain; charset=utf-8') {
 function dependencies(env) {
   const url = typeof env.SUPABASE_URL === 'string' ? env.SUPABASE_URL.replace(/\/+$/, '') : '';
   const key = typeof env.SUPABASE_ANON_KEY === 'string' ? env.SUPABASE_ANON_KEY : '';
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) || !key) {
+  const validUrl = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url);
+  console.info(JSON.stringify({ event: 'seo-supabase-runtime-config', urlConfigured: Boolean(url), urlFormatValid: validUrl, anonKeyAvailable: Boolean(key) }));
+  if (!validUrl || !key) {
     throw new Error('SEO gateway configuration is unavailable.');
   }
   return { url, key };
+}
+
+async function logSupabaseFailure(response, path, listingCount, error) {
+  let body = {};
+  try { body = await response.clone().json(); } catch { /* Error body may not be JSON. */ }
+  console.error(JSON.stringify({
+    event: 'seo-supabase-request-failed',
+    httpStatus: response.status,
+    postgrestCode: typeof body.code === 'string' ? body.code : null,
+    errorMessage: typeof body.message === 'string' ? body.message : response.statusText,
+    requestPath: path,
+    listingCount,
+    failure: error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : undefined,
+  }));
 }
 
 async function fetchRows(env, table, params) {
@@ -42,7 +58,11 @@ async function fetchRows(env, table, params) {
     const query = new URLSearchParams(params);
     query.set('limit', String(PAGE_SIZE));
     query.set('offset', String(offset));
-    const result = await fetch(`${url}/rest/v1/${table}?${query}`, {
+    const requestUrl = `${url}/rest/v1/${table}?${query}`;
+    if (requestUrl.length > 7_500) throw new Error(`Supabase request URL exceeds safe length (${requestUrl.length}).`);
+    let result;
+    try {
+      result = await fetch(requestUrl, {
       headers: {
         apikey: key,
         Authorization: `Bearer ${key}`,
@@ -51,8 +71,15 @@ async function fetchRows(env, table, params) {
         Range: `${offset}-${offset + PAGE_SIZE - 1}`,
       },
       signal: AbortSignal.timeout(10_000),
-    });
-    if (!result.ok) throw new Error(`Public inventory query failed (${result.status}).`);
+      });
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'seo-supabase-request-failed', httpStatus: null, postgrestCode: null, errorMessage: error instanceof Error ? error.message : 'Fetch failed', requestPath: `/rest/v1/${table}`, listingCount: rows.length, failure: 'network-or-timeout', timeoutMs: 10_000, urlLength: requestUrl.length }));
+      throw error;
+    }
+    if (!result.ok) {
+      await logSupabaseFailure(result, `/rest/v1/${table}`, rows.length);
+      throw new Error(`Public inventory query failed (${result.status}).`);
+    }
     const page = await result.json();
     if (!Array.isArray(page)) throw new Error('Public inventory response was invalid.');
     if (rows.length + page.length > MAX_PUBLIC_ROWS) throw new Error('Public inventory exceeds the configured row bound.');
@@ -65,6 +92,13 @@ async function fetchRows(env, table, params) {
 async function publishedRowsByIds(env, ids) {
   const validIds = [...new Set(ids)].filter((id) => UUID_PATTERN.test(id));
   if (!validIds.length) return [];
+  if (validIds.length > 100) {
+    const batches = [];
+    for (let offset = 0; offset < validIds.length; offset += 100) {
+      batches.push(await publishedRowsByIds(env, validIds.slice(offset, offset + 100)));
+    }
+    return batches.flat();
+  }
   const query = new URLSearchParams({
     select: 'id,slug,status,updated_at,service_providers!inner(verification_status),service_categories!inner(is_active)',
     id: `in.(${validIds.join(',')})`,
@@ -73,7 +107,14 @@ async function publishedRowsByIds(env, ids) {
     'service_categories.is_active': 'eq.true',
   });
   const { url, key } = dependencies(env);
-  const result = await fetch(`${url}/rest/v1/service_listings?${query}`, {
+  const requestUrl = `${url}/rest/v1/service_listings?${query}`;
+  if (requestUrl.length > 7_500) {
+    console.error(JSON.stringify({ event: 'seo-supabase-query-too-long', httpStatus: null, postgrestCode: null, errorMessage: 'Query URL exceeds safe length', requestPath: '/rest/v1/service_listings', listingCount: validIds.length, urlLength: requestUrl.length }));
+    throw new Error('Publication check query URL exceeds safe length.');
+  }
+  let result;
+  try {
+    result = await fetch(requestUrl, {
     headers: {
       apikey: key,
       Authorization: `Bearer ${key}`,
@@ -81,8 +122,12 @@ async function publishedRowsByIds(env, ids) {
       'Cache-Control': 'no-store',
     },
     signal: AbortSignal.timeout(8_000),
-  });
-  if (!result.ok) throw new Error(`Publication check failed (${result.status}).`);
+    });
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'seo-supabase-request-failed', httpStatus: null, postgrestCode: null, errorMessage: error instanceof Error ? error.message : 'Fetch failed', requestPath: '/rest/v1/service_listings', listingCount: validIds.length, failure: 'network-or-timeout', timeoutMs: 8_000, urlLength: requestUrl.length }));
+    throw error;
+  }
+  if (!result.ok) { await logSupabaseFailure(result, '/rest/v1/service_listings', validIds.length); throw new Error(`Publication check failed (${result.status}).`); }
   const data = await result.json();
   if (!Array.isArray(data)) throw new Error('Publication check response was invalid.');
   return data;
@@ -217,11 +262,18 @@ async function publishedDetail(env, route) {
     limit: '1',
   });
   const { url, key } = dependencies(env);
-  const result = await fetch(`${url}/rest/v1/service_listings?${query}`, {
+  const requestUrl = `${url}/rest/v1/service_listings?${query}`;
+  let result;
+  try {
+    result = await fetch(requestUrl, {
     headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json', 'Cache-Control': 'no-store' },
     signal: AbortSignal.timeout(8_000),
-  });
-  if (!result.ok) throw new Error(`Publication check failed (${result.status}).`);
+    });
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'seo-supabase-request-failed', httpStatus: null, postgrestCode: null, errorMessage: error instanceof Error ? error.message : 'Fetch failed', requestPath: '/rest/v1/service_listings', listingCount: 1, failure: 'network-or-timeout', timeoutMs: 8_000, urlLength: requestUrl.length }));
+    throw error;
+  }
+  if (!result.ok) { await logSupabaseFailure(result, '/rest/v1/service_listings', 1); throw new Error(`Publication check failed (${result.status}).`); }
   const rows = await result.json();
   if (!Array.isArray(rows)) throw new Error('Publication check response was invalid.');
   return rows[0] ?? null;
@@ -282,8 +334,8 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
         return route ? response('Not found.', 404) : response('Page content is being refreshed.', 503);
       }
     }
-  } catch {
-    console.error('seo-publication-check-failed');
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'seo-html-validation-failed', requestPath: path, listingCount: parsed.ids.length, errorName: error instanceof Error ? error.name : 'UnknownError', errorMessage: error instanceof Error ? error.message : 'Validation failed' }));
     return response('Page temporarily unavailable.', 503);
   }
 
