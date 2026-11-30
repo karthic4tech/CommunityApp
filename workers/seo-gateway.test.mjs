@@ -147,6 +147,18 @@ test('serves an eligible published detail only after a live RLS-backed status ch
   }
 });
 
+test('marks a homepage SPA fallback at a deep URL noindex until route metadata is prerendered', async () => {
+  const pageHtml = '<!doctype html><html><head><link rel="canonical" href="https://cdm360.in/"></head><body><h1>Home</h1></body></html>';
+  const fixture = setup({ pageHtml });
+  try {
+    const response = await worker.fetch(new Request('https://cdm360.in/services/transport-tourism-services/cab-services'), fixture.env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+  } finally {
+    fixture.restore();
+  }
+});
+
 test('returns 404 for unpublished/deleted direct detail routes including static index.html paths', async () => {
   const unpublished = { ...listing, status: 'draft' };
   const fixture = setup({ listings: [unpublished], pageHtml: htmlWithState({}) });

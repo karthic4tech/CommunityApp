@@ -401,6 +401,10 @@ function listingState(html, request, path) {
   }
 }
 
+function hasHomepageCanonical(html) {
+  return /<link\b(?=[^>]*\brel=["']canonical["'])(?=[^>]*\bhref=["']https:\/\/cdm360\.in\/?["'])[^>]*>/i.test(html);
+}
+
 async function validateRenderedHtml(env, request, responseFromAssets, path) {
   const startedAt = Date.now();
   const contentType = responseFromAssets.headers.get('content-type') ?? '';
@@ -454,6 +458,12 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
   headers.set('CDN-Cache-Control', 'no-store');
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (path !== '/' && hasHomepageCanonical(html)) {
+    // Cloudflare's SPA fallback serves the homepage document for routes without
+    // a matching prerender. Do not let that shell appear indexable at another
+    // URL while Angular has not yet corrected its route-specific metadata.
+    headers.set('X-Robots-Tag', 'noindex, follow');
+  }
   return new Response(request.method === 'HEAD' ? null : html, {
     status: responseFromAssets.status,
     statusText: responseFromAssets.statusText,

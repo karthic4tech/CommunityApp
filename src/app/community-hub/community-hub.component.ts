@@ -124,12 +124,25 @@ interface HubSlide { readonly image: string; readonly alt: string; readonly eyeb
         <section class="section providers-section" aria-labelledby="providers-title"><div class="section-heading"><div><p class="eyebrow">REAL PEOPLE, LOCAL EXPERTISE</p><h2 id="providers-title">Meet Local Providers</h2><p class="section-intro">Discover published services from people and businesses in Chidambaram.</p></div><a routerLink="/services">Browse all <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>@if (providersLoading()) { <p class="state" role="status">Loading local providers…</p> } @else if (providersError()) { <p class="state" role="alert">Providers are unavailable right now.</p> } @else if (providers().length) { <div class="provider-grid">@for (listing of providers(); track listing.id) { <app-listing-summary [listing]="listing" [compact]="true" [horizontal]="true" /> }</div> } @else { <p class="state">No published providers are available yet.</p> }</section>
 
         <section class="business-cta" aria-labelledby="business-title"><div><p class="eyebrow">FOR LOCAL BUSINESS OWNERS</p><h2 id="business-title">Your Business Belongs Here.</h2><p>Help people across Chidambaram discover your services.</p></div><a routerLink="/services/submit" class="cta-button">Add Your Service <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></section>
+        <section class="section town-guide" aria-labelledby="town-guide-title">
+          <p class="eyebrow">{{ i18n.language() === 'ta' ? 'சிதம்பரம் உள்ளூர் வழிகாட்டி' : 'CHIDAMBARAM TOWN GUIDE' }}</p>
+          <h2 id="town-guide-title">{{ i18n.language() === 'ta' ? 'சிதம்பரத்தில் சேவைகள் மற்றும் தகவல்களைக் கண்டறியுங்கள்' : 'Find local services and visitor information in Chidambaram' }}</h2>
+          <p>{{ i18n.language() === 'ta' ? 'சிதம்பரம் தமிழ்நாட்டின் கடலூர் மாவட்டத்தில் அமைந்துள்ளது. உள்ளூர் வணிகங்கள், அவசரத் தேவைகள் மற்றும் பயணத் தகவல்களுக்கு கீழே உள்ள வழிகாட்டிகளைப் பயன்படுத்துங்கள்.' : 'Chidambaram is in Cuddalore district, Tamil Nadu. Use these guides to explore local businesses, essential services and visitor information.' }}</p>
+          <nav aria-label="Chidambaram information">
+            <a routerLink="/businesses">{{ i18n.language() === 'ta' ? 'உள்ளூர் வணிகங்கள்' : 'Local businesses' }}</a>
+            <a routerLink="/essential-services">{{ i18n.language() === 'ta' ? 'அத்தியாவசிய சேவைகள்' : 'Essential services' }}</a>
+            <a routerLink="/tourism">{{ i18n.language() === 'ta' ? 'சுற்றுலா வழிகாட்டி' : 'Tourism guide' }}</a>
+          </nav>
+        </section>
         <app-hub-homepage-additions />
       </div>
     </main>
   `,
   styles: `
     .hub .hero .hub-search { flex-wrap:wrap; }
+    .town-guide nav { display:flex; flex-wrap:wrap; gap:12px; margin-top:16px; }
+    .town-guide nav a { display:inline-flex; align-items:center; min-height:44px; padding:8px 14px; border:1px solid #b8c9dc; border-radius:8px; color:#002050; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+    .town-guide nav a:focus-visible { outline:3px solid #0755b8; outline-offset:3px; }
     .hub-ai-search { display:flex; align-items:center; gap:12px; flex:0 0 100%; min-width:0; min-height:60px; box-sizing:border-box; padding:10px; border-top:1px solid #e1e8f0; border-radius:0 0 10px 10px; background:#fff; color:#002050; text-decoration:none; }
     .hub-ai-search__icon { display:grid; place-items:center; flex:0 0 36px; width:36px; height:36px; border-radius:10px; background:#fff1d8; color:#875400; font-size:18px; }
     .hub-ai-search__copy { display:grid; gap:3px; flex:1; min-width:0; overflow-wrap:anywhere; }
@@ -232,10 +245,22 @@ export class CommunityHubComponent implements OnInit, OnDestroy {
           ? 'சிதம்பரத்தில் உள்ளூர் சேவைகள் மற்றும் வணிகங்கள் | நம் சிதம்பரம்'
           : 'Local Services & Businesses in Chidambaram | CDM 360',
         description: tamil
-          ? 'சிதம்பரத்தின் உள்ளூர் சேவைகள், சரிபார்க்கப்பட்ட வணிகங்கள் மற்றும் சமூகத் தகவல்களை அறியுங்கள்.'
-          : 'Discover local services, businesses and community information in Chidambaram, Tamil Nadu.',
+          ? 'சிதம்பரத்தில் உள்ளூர் சேவைகள், சரிபார்க்கப்பட்ட வணிகங்கள், அத்தியாவசியத் தேவைகள் மற்றும் சுற்றுலா தகவல்களைக் கண்டறியுங்கள்.'
+          : 'Find local services and verified businesses in Chidambaram, Tamil Nadu, plus essential services and visitor information.',
         path: '/',
         language,
+        structuredData: {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          '@id': 'https://cdm360.in/#webpage',
+          name: tamil ? 'சிதம்பரம் உள்ளூர் சேவைகள் மற்றும் வணிகங்கள்' : 'Local Services and Businesses in Chidambaram',
+          description: tamil
+            ? 'சிதம்பரத்தில் உள்ளூர் சேவைகள், வணிகங்கள் மற்றும் சமூகத் தகவல்களைக் கண்டறியுங்கள்.'
+            : 'Find local services, businesses and visitor information in Chidambaram, Tamil Nadu.',
+          url: 'https://cdm360.in/',
+          inLanguage: tamil ? 'ta-IN' : 'en-IN',
+          isPartOf: { '@id': 'https://cdm360.in/#website' },
+        },
       });
     });
   }
