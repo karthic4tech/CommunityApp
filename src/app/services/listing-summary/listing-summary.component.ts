@@ -42,7 +42,7 @@ import { AnalyticsService } from '../../core/services/analytics.service';
         </div>
       }
       <p class="description">{{ listing().description }}</p>
-      @if (detail() && listing().room_amenities?.length) { <div class="lodge-amenities" aria-label="Room amenities"><strong>Room amenities</strong><ul>@for (amenity of listing().room_amenities; track amenity) { <li>{{ amenity }}</li> }</ul></div> }
+      @if (detail() && listing().room_amenities?.length) { <div class="lodge-amenities" aria-label="Room amenities"><strong>Room amenities</strong><ul>@for (amenity of listing().room_amenities; track amenity) { <li>{{ formatAmenity(amenity) }}</li> }</ul></div> }
       @if (detail() && listing().indicative_room_price !== null && listing().indicative_room_price !== undefined) { <p class="lodge-price"><strong>Indicative room price:</strong> {{ listing().indicative_room_price | currency:'INR':'symbol':'1.0-0' }} / night <span>Confirm current rates with the lodge.</span></p> }
       @if (detail() && listing().service_providers.description; as description) {
         <p class="description">{{ description }}</p>
@@ -229,6 +229,7 @@ export class ListingSummaryComponent {
   }
 
   protected hideImage(image: string): void { this.failedImages.update(images => [...images, image]); }
+  protected formatAmenity(amenity: string): string { return amenity.trim().replace(/^[\s•●▪◦*-]+/, ''); }
   protected openPreview(image: string): void { const index = this.visibleImages().indexOf(image); if (index >= 0) this.previewIndex.set(index); }
   protected closePreview(): void { this.previewIndex.set(null); }
   protected openContactOptions(contact: { type: ListingContact['contact_type']; value: string; href: string }): void {
