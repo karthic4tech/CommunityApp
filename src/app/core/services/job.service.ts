@@ -33,6 +33,18 @@ export interface CreateJobInput {
   status: 'pending_review';
 }
 
+export interface AdminJob extends Omit<PublishedJob, 'published_at'> {
+  category_id: string;
+  posted_by: string;
+  status: 'pending_review';
+  created_at: string;
+  contact_phone: string | null;
+  contact_email: string | null;
+  published_at: string | null;
+}
+
+export type JobReviewDecision = 'approve' | 'request_changes' | 'reject';
+
 @Injectable({ providedIn: 'root' })
 export class JobService {
   private readonly supabase = inject(SupabaseService);
@@ -91,5 +103,40 @@ export class JobService {
   async create(input: CreateJobInput): Promise<void> {
     const { error } = await this.supabase.client.from('jobs').insert(input);
     if (error) throw new Error(error.message || 'Unable to post this job.');
+  }
+
+  async pendingForReview(): Promise<AdminJob[]> {
+    const { data, error } = await this.supabase.client.from('jobs')
+      .select('id,category_id,posted_by,title,company_name,description,location,contact_phone,contact_email,status,review_notes,created_at,published_at,job_categories!inner(name_en,name_ta,slug)')
+      .eq('status', 'pending_review')
+      .order('created_at', { ascending: true })
+      .returns<AdminJob[]>();
+    if (error) throw new Error('Unable to load pending job postings.');
+    return data ?? [];
+  }
+
+  async review(
+    jobId: string,
+    decision: JobReviewDecision,
+    notes: string,
+    reviewerId: string,
+  ): Promise<void> {
+    const status = decision === 'approve'
+      ? 'published'
+      : decision === 'request_changes' ? 'changes_requested' : 'rejected';
+    const { data, error } = await this.supabase.client.from('jobs')
+      .update({
+        status,
+        review_notes: notes.trim() || null,
+        reviewed_by: reviewerId,
+        reviewed_at: new Date().toISOString(),
+        ...(decision === 'approve' ? { published_at: new Date().toISOString() } : {}),
+      })
+      .eq('id', jobId)
+      .eq('status', 'pending_review')
+      .select('id')
+      .maybeSingle();
+    if (error) throw new Error('Unable to save the job review decision.');
+    if (!data) throw new Error('This job is no longer awaiting review. Refresh the queue and try again.');
   }
 }

@@ -30,6 +30,11 @@ import { AdminReviewService } from '../core/services/admin-review.service';
           <p>{{ i18n.language() === 'ta' ? 'சமூக சேவை சமர்ப்பிப்புகளை சரிபார்த்து வெளியிடவும்.' : 'Review, request changes, reject and publish community service submissions.' }}</p>
           <a routerLink="/admin/listings/review">{{ i18n.language() === 'ta' ? 'மதிப்பாய்வு வரிசையைத் திறக்கவும்' : 'Open review queue' }}</a>
         </article>
+        <article class="card col-12 col-md-6">
+          <h2>Job posting review</h2>
+          <p>Review community job posts and approve, request changes or reject submissions.</p>
+          <a routerLink="/admin/jobs/review">Open job review queue</a>
+        </article>
         <article class="card col-12 col-md-6 import-card">
           <h2>{{ i18n.language() === 'ta' ? 'சேவைகளை மொத்தமாக இறக்குமதி செய்க' : 'Bulk service import' }}</h2>
           <p>{{ i18n.language() === 'ta' ? 'CSV அல்லது Excel கோப்பிலிருந்து சேவைகளைச் சேர்த்து மதிப்பாய்வுக்கு அனுப்பவும்.' : 'Add multiple services from a CSV or Excel file and submit them for review.' }}</p>
