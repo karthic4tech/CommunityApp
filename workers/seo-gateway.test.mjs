@@ -62,9 +62,10 @@ function setup({ listings = [listing], categories = [{
   const env = {
     SUPABASE_URL: 'https://test-project.supabase.co',
     SUPABASE_ANON_KEY: 'sb_publishable_test-key',
-    ASSETS: { fetch: async () => {
+    ASSETS: { fetch: async (request) => {
       if (assetThrows) throw new Error('test asset fetch failed');
-      return new Response(pageHtml, { status: assetStatus, headers: { 'content-type': 'text/html; charset=utf-8' } });
+      const content = typeof pageHtml === 'function' ? pageHtml(request) : pageHtml;
+      return new Response(content, { status: assetStatus, headers: { 'content-type': 'text/html; charset=utf-8' } });
     } },
   };
   return {
@@ -142,6 +143,85 @@ test('serves an eligible published detail only after a live RLS-backed status ch
     const response = await worker.fetch(new Request('https://cdm360.in/services/viji-auto-rickshaw-aaaaaaaa'), fixture.env);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store, max-age=0');
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('serves an eligible provider-id route when prerendered state matches the live listing', async () => {
+  const state = { 'cdm360.public:listing-id:aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa': listing };
+  const fixture = setup({ pageHtml: htmlWithState(state) });
+  try {
+    const response = await worker.fetch(new Request('https://cdm360.in/providers/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'), fixture.env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store, max-age=0');
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('returns 404 for missing, unpublished, unverified, or inactive provider-id listings', async () => {
+  const cases = [
+    [],
+    [{ ...listing, status: 'draft' }],
+    [{ ...listing, service_providers: { ...listing.service_providers, verification_status: 'pending' } }],
+    [{ ...listing, service_categories: { ...listing.service_categories, is_active: false } }],
+  ];
+  for (const listings of cases) {
+    const fixture = setup({ listings, pageHtml: htmlWithState({}) });
+    try {
+      const response = await worker.fetch(new Request('https://cdm360.in/providers/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'), fixture.env);
+      assert.equal(response.status, 404);
+      assert.doesNotMatch(await response.text(), /Public listing/);
+    } finally {
+      fixture.restore();
+    }
+  }
+});
+
+test('returns a private 503 when provider-id eligibility cannot be checked', async () => {
+  const fixture = setup({ failStatus: true, pageHtml: htmlWithState({}) });
+  try {
+    const response = await worker.fetch(new Request('https://cdm360.in/providers/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'), fixture.env);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('x-cdm-diagnostic-code'), 'SEO-PUBLICATION-CHECK-503');
+    assert.equal(await response.text(), 'Page temporarily unavailable.');
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('serves and revalidates the canonical listing asset when provider-id prerender state conflicts', async () => {
+  const otherListing = { ...listing, id: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb' };
+  const state = { 'cdm360.public:listing-id:bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb': otherListing };
+  const canonicalState = { 'cdm360.public:listing-slug:viji-auto-rickshaw-aaaaaaaa': listing };
+  const fixture = setup({
+    pageHtml: (request) => new URL(request.url).pathname.startsWith('/services/')
+      ? htmlWithState(canonicalState)
+      : htmlWithState(state),
+  });
+  try {
+    const response = await worker.fetch(new Request('https://cdm360.in/providers/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'), fixture.env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store, max-age=0');
+    assert.match(await response.text(), /Public listing/);
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('keeps provider-id route private when its canonical asset cannot be verified', async () => {
+  const otherListing = { ...listing, id: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb' };
+  const fixture = setup({
+    pageHtml: (request) => new URL(request.url).pathname.startsWith('/services/')
+      ? '<script id="ng-state" type="application/json">{invalid}</script>'
+      : htmlWithState({ 'cdm360.public:listing-id:bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb': otherListing }),
+  });
+  try {
+    const response = await worker.fetch(new Request('https://cdm360.in/providers/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'), fixture.env);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('x-cdm-diagnostic-code'), 'SEO-HTML-STATE-503');
+    assert.doesNotMatch(await response.text(), /Public listing|Viji/);
   } finally {
     fixture.restore();
   }

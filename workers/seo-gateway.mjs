@@ -426,6 +426,29 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
       const published = await publishedDetail(env, route, request);
       if (!published) return response('Not found.', 404);
       if (parsed.ids.length && !parsed.ids.includes(published.id)) {
+        // Provider-ID URLs are legacy aliases. If their static asset is stale
+        // or the SPA fallback supplied unrelated listing state, use the
+        // canonical slug asset only after the live RLS-backed check above.
+        // Revalidate that HTML recursively; never return unchecked content.
+        if (route.column === 'id' && LISTING_SLUG_PATTERN.test(published.slug ?? '')) {
+          const canonicalUrl = new URL(request.url);
+          canonicalUrl.pathname = `/services/${published.slug}`;
+          let canonicalAsset;
+          try {
+            canonicalAsset = await env.ASSETS.fetch(new Request(canonicalUrl, request));
+          } catch (error) {
+            logException('seo-canonical-asset-fetch-failed', error, {
+              functionName: 'validateRenderedHtml',
+              requestPath: canonicalUrl.pathname,
+              requestId: requestId(request),
+            });
+            return response('Page temporarily unavailable.', 503, undefined, 'SEO-PUBLICATION-CHECK-503');
+          }
+          if (canonicalAsset.status === 503) {
+            return response('Page temporarily unavailable.', 503, undefined, 'SEO-PUBLICATION-CHECK-503');
+          }
+          return validateRenderedHtml(env, new Request(canonicalUrl, request), canonicalAsset, canonicalUrl.pathname);
+        }
         const diagnosticCode = 'SEO-DETAIL-STATE-MISMATCH-503';
         logDiagnostic(diagnosticCode, request, path, parsed.ids.length);
         return response('Page content is being refreshed.', 503, undefined, diagnosticCode);
