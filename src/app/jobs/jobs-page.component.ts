@@ -34,7 +34,7 @@ import { AnalyticsService } from '../core/services/analytics.service';
                   [attr.aria-expanded]="isExpanded(job.id)"
                   [attr.aria-controls]="'job-description-' + job.id"
                   (click)="toggleDetails(job.id)"
-                >{{ isExpanded(job.id)
+                ><i class="bi" [class.bi-chevron-up]="isExpanded(job.id)" [class.bi-chevron-down]="!isExpanded(job.id)" aria-hidden="true"></i>{{ isExpanded(job.id)
                     ? (i18n.language() === 'ta' ? 'குறைவாகக் காட்டு' : 'Show less')
                     : (i18n.language() === 'ta' ? 'முழு விவரங்களைக் காண்க' : 'View full details') }}</button>
                 <div class="job-contacts">
@@ -69,7 +69,7 @@ import { AnalyticsService } from '../core/services/analytics.service';
     .job-location { display:flex; align-items:center; gap:.35rem; margin:.7rem 0; color:var(--cdm-muted); font-size:.82rem; }
     .job-description { display:-webkit-box; overflow:hidden; margin:0; color:#53667d; line-height:1.55; -webkit-box-orient:vertical; -webkit-line-clamp:4; white-space:pre-wrap; overflow-wrap:anywhere; }
     .job-description.expanded { display:block; overflow:visible; -webkit-line-clamp:unset; }
-    .details-toggle { min-height:40px; margin-top:.4rem; padding:.35rem 0; border:0; color:var(--cdm-royal-blue); background:transparent; font:inherit; font-size:.85rem; font-weight:750; text-decoration:underline; cursor:pointer; }
+    .details-toggle { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:42px; margin-top:.65rem; padding:.55rem .8rem; border:1px solid var(--cdm-btn-primary); border-radius:9px; color:#fff; background:var(--cdm-btn-primary); font:inherit; font-size:.82rem; font-weight:750; cursor:pointer; }
     .job-contacts { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.85rem; }
     .job-contacts a { min-height:38px; font-size:.75rem; }
     .jobs-state { color:var(--cdm-muted); }

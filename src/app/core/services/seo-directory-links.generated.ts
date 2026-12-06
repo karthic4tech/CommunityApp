@@ -57,11 +57,6 @@ export const SEO_DIRECTORY_LINKS: readonly SeoDirectoryLink[] = [
     "nameTamil": "வீட்டு சேவைகள்"
   },
   {
-    "path": "/services/food-restaurant-services/hotels",
-    "nameEnglish": "Hotels",
-    "nameTamil": "ஹோட்டல்கள்"
-  },
-  {
     "path": "/services/category/house-construction-services",
     "nameEnglish": "House Construction Services",
     "nameTamil": "வீடு கட்டுமானச் சேவைகள்"
