@@ -1,4 +1,5 @@
 import { CurrencyPipe, NgOptimizedImage, isPlatformBrowser } from '@angular/common';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ChangeDetectionStrategy, Component, ElementRef, PLATFORM_ID, afterRenderEffect, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ListingContact, ServiceListing, contactHref } from '../../core/models/service-listing';
@@ -49,6 +50,12 @@ import { AnalyticsService } from '../../core/services/analytics.service';
       }
       @if (detail() && listing().service_providers.address; as address) {
         <p class="address"><strong>{{ i18n.language() === 'ta' ? 'முகவரி' : 'Address' }}:</strong> {{ address }}@if (listing().service_providers.postal_code) {, {{ listing().service_providers.postal_code }}}</p>
+      }
+      @if (detail() && mapEmbedUrl(); as mapUrl) {
+        <section class="map-section" aria-label="Map location">
+          <h2>{{ i18n.language() === 'ta' ? 'வரைபடத்தில் இடம்' : 'Map location' }}</h2>
+          <iframe [src]="mapUrl" title="Map showing service location" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </section>
       }
       @if (places().length) {
         <ul class="places" [attr.aria-label]="i18n.language() === 'ta' ? 'இடங்கள்' : 'Locations'">
@@ -116,7 +123,11 @@ import { AnalyticsService } from '../../core/services/analytics.service';
      .detail-view h2 { color:var(--cdm-navy); margin-bottom:.75rem; }
      .detail-view .gallery { width:min(100%,760px); }
      .detail-view .image { max-height:475px; }
-     .detail-view .image img { object-fit:contain; background:#fff; }
+      .detail-view .image img { object-fit:contain; background:#fff; }
+      .detail-view .description { display:block; overflow:visible; -webkit-line-clamp:unset; }
+      .map-section { margin-block:1rem; }
+      .map-section h2 { font-size:1.1rem; }
+      .map-section iframe { display:block; width:min(100%,760px); height:320px; border:1px solid var(--cdm-border); border-radius:10px; }
      .actions { display:flex; flex-wrap:wrap; gap:.55rem; margin-top:.4rem; }
      .actions a, .contact-trigger { display:inline-flex; flex-direction:column; justify-content:center; min-height:42px; padding:.5rem .7rem; border:1px solid var(--cdm-border); border-radius:9px; color:var(--cdm-navy); background:#fff; text-decoration:none; font:inherit; font-size:.8rem; font-weight:650; text-align:start; cursor:pointer; }
      .actions a:hover, .contact-trigger:hover { border-color:var(--cdm-green); background:var(--cdm-green-soft); }
@@ -145,6 +156,7 @@ export class ListingSummaryComponent {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly directory = inject(ServiceDirectoryService);
   private readonly media = inject(MediaService);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('heading');
   protected readonly failedImages = signal<readonly string[]>([]);
   private readonly fallbackImages = signal<readonly string[]>([]);
@@ -173,6 +185,19 @@ export class ListingSummaryComponent {
     return googleMapsDirectionsUrl(latitude, longitude)
       ?? validateGoogleMapsLocationUrl(this.listing().service_providers.google_maps_url ?? '')?.url
       ?? null;
+  });
+  protected readonly mapEmbedUrl = computed<SafeResourceUrl | null>(() => {
+    const provider = this.listing().service_providers;
+    const coordinates = provider.latitude !== null && provider.latitude !== undefined
+      && provider.longitude !== null && provider.longitude !== undefined
+      ? `${provider.latitude},${provider.longitude}`
+      : null;
+    const location = coordinates
+      ?? provider.address?.trim()
+      ?? this.places().map(place => place.name).join(', ');
+    if (!location) return null;
+    const url = `https://maps.google.com/maps?q=${encodeURIComponent(location)}&output=embed`;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
   });
   protected readonly places = computed(() => this.listing().listing_locations.flatMap(place => place.locations ? [{
     name: this.i18n.language() === 'ta' ? place.locations.name_ta : place.locations.name_en ?? place.locations.name_ta,
