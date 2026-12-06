@@ -43,6 +43,7 @@ export const routes: Routes = [
       { path: 'services/submit', canActivate: [userGuard], loadComponent: () => import('./services/submit-service.component').then((m) => m.SubmitServiceComponent) },
       { path: 'jobs', pathMatch: 'full', loadComponent: () => import('./jobs/jobs-page.component').then((m) => m.JobsPageComponent) },
       { path: 'jobs/submit', canActivate: [userGuard], loadComponent: () => import('./jobs/submit-job.component').then((m) => m.SubmitJobComponent) },
+      { path: 'jobs/:id', loadComponent: () => import('./jobs/job-detail.component').then((m) => m.JobDetailComponent) },
       { path: 'services', loadComponent: () => import('./services/services.component').then((m) => m.AllServicesComponent) },
       { path: 'businesses', loadComponent: () => import('./services/business-directory.component').then((m) => m.BusinessDirectoryComponent) },
       { path: 'marketplace', pathMatch: 'full', loadComponent: () => import('./marketplace/marketplace-home.component').then((m) => m.MarketplaceHomeComponent) },

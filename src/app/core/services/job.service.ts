@@ -85,6 +85,16 @@ export class JobService {
     return this.publishedJobsRequest;
   }
 
+  async publishedJobById(id: string): Promise<PublishedJob | null> {
+    const { data, error } = await this.supabase.client.from('jobs')
+      .select('id,title,company_name,description,location,contact_phone,contact_email,published_at,job_categories!inner(name_en,name_ta,slug)')
+      .eq('id', id)
+      .eq('status', 'published')
+      .maybeSingle<PublishedJob>();
+    if (error) throw new Error('Unable to load this job posting.');
+    return data;
+  }
+
   private async loadPublishedJobs(): Promise<PublishedJob[]> {
     const { data, error } = await this.supabase.client.from('jobs')
       .select('id,title,company_name,description,location,contact_phone,contact_email,published_at,job_categories!inner(name_en,name_ta,slug)')
