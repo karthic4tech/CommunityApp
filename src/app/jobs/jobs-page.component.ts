@@ -27,7 +27,16 @@ import { AnalyticsService } from '../core/services/analytics.service';
               <article class="job-card">
                 <div class="job-card-heading"><div><h2>{{ job.title }}</h2><p class="company">{{ job.company_name }}</p></div><span class="job-category">{{ i18n.language() === 'ta' ? job.job_categories.name_ta : job.job_categories.name_en }}</span></div>
                 <p class="job-location"><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ job.location }}</p>
-                <p class="job-description">{{ job.description }}</p>
+                <p class="job-description" [class.expanded]="isExpanded(job.id)" [id]="'job-description-' + job.id">{{ job.description }}</p>
+                <button
+                  type="button"
+                  class="details-toggle"
+                  [attr.aria-expanded]="isExpanded(job.id)"
+                  [attr.aria-controls]="'job-description-' + job.id"
+                  (click)="toggleDetails(job.id)"
+                >{{ isExpanded(job.id)
+                    ? (i18n.language() === 'ta' ? 'குறைவாகக் காட்டு' : 'Show less')
+                    : (i18n.language() === 'ta' ? 'முழு விவரங்களைக் காண்க' : 'View full details') }}</button>
                 <div class="job-contacts">
                   @if (job.contact_phone) { <a [href]="'tel:' + job.contact_phone" (click)="analytics.track('job_contact_click', { public_job_id: job.id, contact_method: 'phone', content_language: i18n.language() })"><i class="bi bi-telephone" aria-hidden="true"></i>{{ i18n.language() === 'ta' ? 'தொலைபேசியில் தொடர்புகொள்ள' : 'Call employer' }}</a> }
                   @if (job.contact_email) { <a [href]="'mailto:' + job.contact_email" (click)="analytics.track('job_contact_click', { public_job_id: job.id, contact_method: 'email', content_language: i18n.language() })"><i class="bi bi-envelope" aria-hidden="true"></i>{{ i18n.language() === 'ta' ? 'மின்னஞ்சல் அனுப்புக' : 'Email employer' }}</a> }
@@ -58,7 +67,9 @@ import { AnalyticsService } from '../core/services/analytics.service';
     .company { margin:.25rem 0 0; color:var(--cdm-muted); font-size:.86rem; font-weight:650; }
     .job-category { flex:none; padding:.25rem .5rem; border:1px solid var(--cdm-border); border-radius:999px; color:var(--cdm-royal-blue); background:var(--cdm-page); font-size:.7rem; }
     .job-location { display:flex; align-items:center; gap:.35rem; margin:.7rem 0; color:var(--cdm-muted); font-size:.82rem; }
-    .job-description { display:-webkit-box; overflow:hidden; margin:0; color:#53667d; line-height:1.55; -webkit-box-orient:vertical; -webkit-line-clamp:4; white-space:pre-line; }
+    .job-description { display:-webkit-box; overflow:hidden; margin:0; color:#53667d; line-height:1.55; -webkit-box-orient:vertical; -webkit-line-clamp:4; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .job-description.expanded { display:block; overflow:visible; -webkit-line-clamp:unset; }
+    .details-toggle { min-height:40px; margin-top:.4rem; padding:.35rem 0; border:0; color:var(--cdm-royal-blue); background:transparent; font:inherit; font-size:.85rem; font-weight:750; text-decoration:underline; cursor:pointer; }
     .job-contacts { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.85rem; }
     .job-contacts a { min-height:38px; font-size:.75rem; }
     .jobs-state { color:var(--cdm-muted); }
@@ -76,8 +87,20 @@ export class JobsPageComponent implements OnInit {
   private readonly jobService = inject(JobService);
   private readonly seo = inject(SeoService);
   protected readonly jobs = signal<readonly PublishedJob[]>([]);
+  protected readonly expandedJobIds = signal<ReadonlySet<string>>(new Set());
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
+
+  protected isExpanded(jobId: string): boolean { return this.expandedJobIds().has(jobId); }
+
+  protected toggleDetails(jobId: string): void {
+    this.expandedJobIds.update(current => {
+      const next = new Set(current);
+      if (next.has(jobId)) next.delete(jobId);
+      else next.add(jobId);
+      return next;
+    });
+  }
 
   constructor() {
     effect(() => {
