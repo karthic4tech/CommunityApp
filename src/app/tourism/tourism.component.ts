@@ -41,7 +41,7 @@ interface TourismServiceAction {
           <img class="tourism-hero-image" ngSrc="/assets/images/Golden-Hour%20Temple%20Tank%20Festival.png" width="1672" height="940" priority sizes="(max-width: 720px) 100vw, 62vw" alt="Illustrative artwork inspired by Chidambaram temple tank and cultural heritage" />
           <div class="tourism-hero-content">
             <p class="tourism-eyebrow"><i class="bi bi-compass" aria-hidden="true"></i> CDM 360 · CORE SERVICES</p>
-            <h1 id="tourism-title">{{ i18n.language() === 'ta' ? 'கோவில் நகரம். கடற்கரை அமைதி.' : 'Temple-town heritage. Coastal calm.' }}</h1>
+            <h1 id="tourism-title">{{ i18n.language() === 'ta' ? 'சிதம்பரம் நடராஜர் கோவில் மற்றும் பிச்சாவரம் பயண வழிகாட்டி' : 'Chidambaram Travel Guide: Nataraja Temple & Pichavaram' }}</h1>
             <p id="tourism-intro" class="tourism-lede">{{ i18n.language() === 'ta' ? 'சிதம்பரத்தையும் அதைச் சுற்றிய இடங்களையும் உள்ளூர் சேவைகளுடன் திட்டமிடுங்கள்.' : 'Plan a thoughtful Chidambaram visit with local stays, transport and places worth exploring.' }}</p>
             <p class="tourism-hero-tamil" lang="ta">சிதம்பரம் · நம் ஊர் · நம் பயணம்</p>
             <div class="tourism-primary-actions" aria-label="Plan your visit">
@@ -248,11 +248,11 @@ export class TourismComponent implements OnInit {
       const tamil = language === 'ta';
       this.seo.update({
         title: tamil
-          ? 'சிதம்பரம் சுற்றுலா வழிகாட்டி, தங்குமிடங்கள் மற்றும் உள்ளூர் சேவைகள் | நம் சிதம்பரம்'
-          : 'Chidambaram Travel Guide, Stays & Local Services | CDM 360',
+          ? 'சிதம்பரம் பயண வழிகாட்டி: நடராஜர் கோவில் மற்றும் பிச்சாவரம் | நம் சிதம்பரம்'
+          : 'Chidambaram Travel Guide: Nataraja Temple & Pichavaram | CDM 360',
         description: tamil
-          ? 'சிதம்பரம் வருகைக்கான வழிகாட்டுதல், அருகிலுள்ள இடங்கள், பயண யோசனைகள் மற்றும் வெளியிடப்பட்ட உள்ளூர் தங்குமிட, உணவகப் பட்டியல்களை அறியுங்கள்.'
-          : 'Plan a Chidambaram visit with visitor guidance, nearby places, itinerary ideas and published local stay and dining listings.',
+          ? 'சிதம்பரம் நடராஜர் கோவில் மற்றும் பிச்சாவரம் பயணத் தகவல்களை அறியுங்கள். அருகிலுள்ள இடங்கள், உள்ளூர் தங்குமிடம் மற்றும் உணவகப் பட்டியல்களைப் பாருங்கள்; தற்போதைய விவரங்களை அதிகாரப்பூர்வ ஆதாரங்களில் உறுதிப்படுத்துங்கள்.'
+          : 'Plan a visit to Chidambaram Nataraja Temple and Pichavaram with visitor guidance, nearby places, and published local stay and dining listings. Confirm current details with official sources.',
         path: '/tourism',
         language,
         structuredData: this.seo.breadcrumbSchema([

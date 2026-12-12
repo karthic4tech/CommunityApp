@@ -11,6 +11,7 @@ const staticRoutes = [
   ...SITEMAP_URLS.map((url) => new URL(url).pathname),
   ...ADDITIONAL_SEO_PATHS,
 ];
+const nonIndexablePrerenderRoutes = ['/admin/login'];
 const publicRoutePath = /^\/(?:tourism|services|providers|businesses|essential-services|jobs)(?:\/[a-z0-9-]+)*$/;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const listingSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-f0-9]{8}$/;
@@ -139,7 +140,9 @@ async function main() {
   ]);
   const routes = [...routeSet].filter((path) =>
     path === '/' || publicRoutePath.test(path),
-  ).sort((a, b) => a === '/' ? -1 : b === '/' ? 1 : a.localeCompare(b));
+  );
+  for (const path of nonIndexablePrerenderRoutes) routes.push(path);
+  routes.sort((a, b) => a === '/' ? -1 : b === '/' ? 1 : a.localeCompare(b));
 
   const generatedLinks = [
     '// Generated from indexable categories with enough published, verified listing inventory.',

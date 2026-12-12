@@ -18,13 +18,13 @@ export function listingSeoMetadata(
 
   if (language === 'ta') {
     return {
-      title: `${listing.title} – ${providerName} | ${category}, ${locationName} | நம் சிதம்பரம்`,
+      title: `${providerName} | ${category}, ${locationName} | நம் சிதம்பரம்`,
       description: `${providerName} வழங்கும் ${listing.title} — ${locationName} பகுதியில். தற்போதைய சேவை விவரங்களை வழங்குநரிடம் உறுதிப்படுத்தவும்.`,
     };
   }
 
   return {
-    title: `${listing.title} – ${providerName} | ${category} in ${locationName} | CDM 360`,
+    title: `${providerName} | ${category} in ${locationName} | CDM 360`,
     description: listing.description.trim()
       || `${providerName} provides ${listing.title} in ${locationName}. Contact the provider to confirm current service details.`,
   };

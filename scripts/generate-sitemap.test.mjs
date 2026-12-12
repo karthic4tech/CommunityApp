@@ -31,4 +31,6 @@ test('sitemap URLs stay synchronized with the generated indexability and prerend
 
   assert.deepEqual(sitemapPaths, [...indexablePaths].sort());
   for (const path of sitemapPaths) assert.ok(prerenderRoutes.includes(path), `${path} should be prerendered`);
+  assert.ok(prerenderRoutes.includes('/admin/login'), 'admin login should be prerendered for its noindex response');
+  assert.ok(!sitemapPaths.includes('/admin/login'), 'admin login must not be in the sitemap');
 });

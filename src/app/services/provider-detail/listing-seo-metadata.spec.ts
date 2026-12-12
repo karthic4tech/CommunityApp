@@ -59,6 +59,8 @@ describe('listingSeoMetadata', () => {
 
     expect(first.title).toContain('Viji');
     expect(second.title).toContain('Satheesh');
+    expect(first.title).toContain('in Chidambaram');
+    expect(first.title).not.toContain('Auto Rickshaw Service – Viji');
     expect(first.title).not.toBe(second.title);
     expect(first.description).not.toBe(second.description);
   });

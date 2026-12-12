@@ -48,7 +48,9 @@ describe('TourismComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('h1')?.textContent).toContain('Temple-town heritage');
+    expect(element.querySelector('h1')?.textContent).toContain('Chidambaram Travel Guide');
+    expect(document.title).toBe('Chidambaram Travel Guide: Nataraja Temple & Pichavaram | CDM 360');
+    expect(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe('https://cdm360.in/tourism');
     expect(element.querySelector('a[href="/services/transport-tourism-services/lodge-stay"]')?.textContent).toContain('Find a Stay');
     expect(element.querySelector('a[href="#itinerary"]')?.textContent).toContain('Plan My Visit');
     expect(element.querySelector('#temple-guide')).not.toBeNull();
