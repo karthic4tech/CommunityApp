@@ -5,6 +5,7 @@
 /services
 /services/60th-wedding-anniversary-6e7df030
 /services/ac-refrigerator-repair-61413b1a
+/services/aqua-hi-tech-8716e2a2
 /services/asdas-cfbab053
 /services/auto-rickshaw-service-e2c12061
 /services/auto-rickshaw-service-f8cbfdb1

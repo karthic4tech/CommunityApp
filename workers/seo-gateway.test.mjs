@@ -239,6 +239,41 @@ test('marks a homepage SPA fallback at a deep URL noindex until route metadata i
   }
 });
 
+test('serves the homepage and valid public category routes without changing their response', async () => {
+  const fixture = setup({
+    pageHtml: (request) => {
+      const path = new URL(request.url).pathname;
+      const canonical = path === '/' ? 'https://cdm360.in/' : `https://cdm360.in${path}`;
+      return `<!doctype html><html><head><link rel="canonical" href="${canonical}"></head><body><h1>Public page</h1></body></html>`;
+    },
+  });
+  try {
+    const homepage = await worker.fetch(new Request('https://cdm360.in/'), fixture.env);
+    assert.equal(homepage.status, 200);
+    assert.match(await homepage.text(), /Public page/);
+
+    for (const path of ['/services', '/businesses', '/essential-services']) {
+      const response = await worker.fetch(new Request(`https://cdm360.in${path}`), fixture.env);
+      assert.equal(response.status, 200, path);
+      assert.match(response.headers.get('content-type') ?? '', /text\/html/);
+    }
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('returns 404 for paths that do not match a published asset or application route', async () => {
+  const pageHtml = '<!doctype html><html><head><link rel="canonical" href="https://cdm360.in/"></head><body><h1>Home</h1></body></html>';
+  const fixture = setup({ pageHtml });
+  try {
+    const response = await worker.fetch(new Request('https://cdm360.in/definitely-not-a-real-cdm360-route'), fixture.env);
+    assert.equal(response.status, 404);
+    assert.equal(await response.text(), 'Not found.');
+  } finally {
+    fixture.restore();
+  }
+});
+
 test('returns 404 for unpublished/deleted direct detail routes including static index.html paths', async () => {
   const unpublished = { ...listing, status: 'draft' };
   const fixture = setup({ listings: [unpublished], pageHtml: htmlWithState({}) });

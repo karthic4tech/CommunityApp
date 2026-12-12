@@ -405,6 +405,17 @@ function hasHomepageCanonical(html) {
   return /<link\b(?=[^>]*\brel=["']canonical["'])(?=[^>]*\bhref=["']https:\/\/cdm360\.in\/?["'])[^>]*>/i.test(html);
 }
 
+function isKnownSpaRoute(path) {
+  if (STATIC_PATHS.includes(path) || path === '/index.html') return true;
+  if (path === '/beta' || path === '/community-hub') return true;
+  if (/^\/(?:account|admin|auth|my-submissions|my-lodging-inquiries|service-search)(?:\/|$)/.test(path)) return true;
+  if (/^\/(?:services|businesses|essential-services|jobs|tourism|marketplace|help)$/.test(path)) return true;
+  if (/^\/services\/[a-z0-9-]+(?:\/[a-z0-9-]+){0,2}$/.test(path)) return true;
+  if (/^\/(?:providers|jobs|help|tourism)\/[a-z0-9-]+$/.test(path)) return true;
+  if (/^\/marketplace\/(?:sell|edit\/[^/]+|my-listings|favourites|my-enquiries|item\/[^/]+\/[^/]+|category\/[^/]+)$/.test(path)) return true;
+  return false;
+}
+
 async function validateRenderedHtml(env, request, responseFromAssets, path) {
   const startedAt = Date.now();
   const contentType = responseFromAssets.headers.get('content-type') ?? '';
@@ -474,6 +485,10 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
       requestId: requestId(request),
     });
     return response('Page temporarily unavailable.', 503, undefined, 'SEO-PUBLICATION-CHECK-503');
+  }
+
+  if (path !== '/' && hasHomepageCanonical(html) && !isKnownSpaRoute(path)) {
+    return response('Not found.', 404);
   }
 
   const headers = new Headers(responseFromAssets.headers);
