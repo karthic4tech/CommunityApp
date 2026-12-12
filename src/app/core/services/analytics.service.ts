@@ -95,6 +95,8 @@ export class AnalyticsService {
   private lastTrackedLandingPath: string | null = null;
   private currentNavigationId: number | null = null;
   private lastPageViewNavigationId: number | null = null;
+  private lastRouteStateNavigationId: number | null = null;
+  private lastRouteStateAllowed: boolean | null = null;
 
   readonly consent = this.consentState.asReadonly();
   readonly isPublicPage = this.publicPageState.asReadonly();
@@ -180,7 +182,6 @@ export class AnalyticsService {
       if (this.gtmInitialized) this.pushRouteState(this.isPublicPage());
       this.sendPageViewForCurrentNavigation();
     } else {
-      this.lastPageViewNavigationId = null;
       this.pushConsentUpdate('denied');
       if (this.gtmInitialized) this.pushRouteState(false);
     }
@@ -244,6 +245,9 @@ export class AnalyticsService {
       || path.startsWith('/marketplace/edit')
       || path.startsWith('/marketplace/favourites')) return false;
     const segments = path.split('/').filter(Boolean);
+    if (segments[0] === 'jobs' && segments.length === 2) {
+      return UUID_PATTERN.test(segments[1]);
+    }
     if (segments[0] === 'marketplace' && segments.length === 1) return true;
     if (segments[0] === 'marketplace' && segments[1] === 'category') {
       return segments.length === 3 && SAFE_SLUG_PATTERN.test(segments[2]);
@@ -270,6 +274,7 @@ export class AnalyticsService {
     if (/^\/services\/[^/]+\/[^/]+$/.test(path)) return '/services/:category/:subcategory';
     if (path.startsWith('/services/')) return '/services/:listing';
     if (path.startsWith('/providers/')) return '/providers/:listing';
+    if (path.startsWith('/jobs/')) return '/jobs/:job';
     if (path.startsWith('/marketplace/item/')) return '/marketplace/item/:listing';
     if (path.startsWith('/marketplace/category/')) return '/marketplace/category/:category';
     return path;
@@ -392,6 +397,11 @@ export class AnalyticsService {
   private pushRouteState(allowed: boolean): void {
     const dataLayer = this.tagManagerWindow()?.dataLayer;
     if (!dataLayer) return;
+    if (this.currentNavigationId !== null
+      && this.lastRouteStateNavigationId === this.currentNavigationId
+      && this.lastRouteStateAllowed === allowed) return;
+    this.lastRouteStateNavigationId = this.currentNavigationId;
+    this.lastRouteStateAllowed = allowed;
     dataLayer.push({
       event: 'cdm360_route_state',
       analytics_route_allowed: allowed,

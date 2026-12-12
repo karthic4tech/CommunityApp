@@ -122,6 +122,33 @@ describe('AnalyticsService', () => {
     ]);
   });
 
+  it('deduplicates route-state and page-view events across consent changes on one navigation', () => {
+    const analytics = setup();
+    analytics.pageView('/', 1);
+    analytics.setConsent(true);
+    analytics.setConsent(false);
+    analytics.setConsent(true);
+
+    const window = document.defaultView as (Window & { dataLayer?: unknown[] }) | null;
+    const events = (window?.dataLayer ?? []).filter(
+      (entry): entry is Record<string, unknown> =>
+        typeof entry === 'object' && entry !== null && 'event' in entry,
+    );
+    const pageViews = events.filter(entry => entry['event'] === 'page_view');
+    const routeStates = events.filter(entry => entry['event'] === 'cdm360_route_state');
+
+    expect(pageViews).toHaveLength(1);
+    expect(routeStates.map(entry => entry['analytics_route_allowed'])).toEqual([true, false, true]);
+
+    analytics.pageView('/services', 2);
+    const subsequentEvents = (window?.dataLayer ?? []).filter(
+      (entry): entry is Record<string, unknown> =>
+        typeof entry === 'object' && entry !== null && 'event' in entry,
+    );
+    expect(subsequentEvents.filter(entry => entry['event'] === 'page_view')).toHaveLength(2);
+    expect(subsequentEvents.filter(entry => entry['event'] === 'cdm360_route_state')).toHaveLength(4);
+  });
+
   it('limits page views to the six priority pages and gates event tags on safe public routes', () => {
     const analytics = setup();
     analytics.pageView('/services/category/electrical?query=private', 1);
@@ -177,6 +204,37 @@ describe('AnalyticsService', () => {
     expect(pageViews[0]?.['page_path']).toBe('/tourism/pichavaram-mangrove-forest');
     expect(pageViews[0]?.['page_title']).toBe('Pichavaram Mangrove Forest Visitor Guide | CDM 360');
     expect(JSON.stringify(events)).not.toContain('guest_phone');
+  });
+
+  it('preserves safe job detail events without putting job IDs or query data in page context', () => {
+    const analytics = setup();
+    const jobId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+    analytics.pageView(`/jobs/${jobId}?applicant_email=private@example.com`, 1);
+    analytics.setConsent(true);
+    analytics.trackOnce('job_listing_view', jobId, {
+      public_job_id: jobId,
+      content_language: 'en',
+    });
+    analytics.track('job_contact_click', {
+      public_job_id: jobId,
+      contact_method: 'email',
+      content_language: 'en',
+    });
+
+    const window = document.defaultView as (Window & { dataLayer?: unknown[] }) | null;
+    const events = (window?.dataLayer ?? []).filter(
+      (entry): entry is Record<string, unknown> =>
+        typeof entry === 'object' && entry !== null && 'event' in entry,
+    );
+    const jobEvents = events.filter(entry =>
+      entry['event'] === 'job_listing_view' || entry['event'] === 'job_contact_click');
+
+    expect(jobEvents).toHaveLength(2);
+    expect(jobEvents.map(entry => entry['page_path'])).toEqual(['/jobs/:job', '/jobs/:job']);
+    expect(jobEvents.every(entry => entry['public_job_id'] === jobId)).toBe(true);
+    expect(JSON.stringify(jobEvents)).not.toContain('applicant_email');
+    expect(JSON.stringify(jobEvents)).not.toContain('private@example.com');
+    expect(JSON.stringify(jobEvents)).not.toContain(`/jobs/${jobId}`);
   });
 
   it('does not load the container or record page views on sensitive routes', () => {
