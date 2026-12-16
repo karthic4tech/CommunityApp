@@ -87,6 +87,11 @@ export const SEO_DIRECTORY_LINKS: readonly SeoDirectoryLink[] = [
     "nameTamil": "மருத்துவம் மற்றும் அவசரச் சேவைகள்"
   },
   {
+    "path": "/services/food-restaurant-services/non-vegetarian-restaurants",
+    "nameEnglish": "Non-Vegetarian Restaurants",
+    "nameTamil": "அசைவ உணவகங்கள்"
+  },
+  {
     "path": "/services/home-services/refrigerator-repair",
     "nameEnglish": "Refrigerator Repair",
     "nameTamil": "குளிர்சாதனப் பெட்டி பழுது"

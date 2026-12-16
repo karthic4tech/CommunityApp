@@ -5,6 +5,7 @@
 /jobs
 /services
 /services/60th-wedding-anniversary-6e7df030
+/services/a-r-biryani-68050d2c
 /services/ac-refrigerator-repair-61413b1a
 /services/aqua-hi-tech-8716e2a2
 /services/asdas-cfbab053
@@ -29,6 +30,7 @@
 /services/category/lodge-stay
 /services/category/marriage-services
 /services/category/medical-emergency-services
+/services/category/non-vegetarian-restaurants
 /services/category/refrigerator-repair
 /services/category/restaurants
 /services/category/transport-tourism-services
@@ -41,6 +43,7 @@
 /services/electronics-service-559ffc0f
 /services/f1-bullet-service-point-f7ffb633
 /services/food-restaurant-services/home-food-services
+/services/food-restaurant-services/non-vegetarian-restaurants
 /services/food-restaurant-services/restaurants
 /services/franch-express-courier-9a1761ac
 /services/funeral-death-related-services/hearse-transport

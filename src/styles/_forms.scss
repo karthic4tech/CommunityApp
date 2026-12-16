@@ -104,5 +104,81 @@ app-my-submissions .empty-state h2 { margin:0; color:var(--cdm-navy); font-size:
 app-my-submissions .empty-state>p { max-width:32rem; color:var(--cdm-muted); }
 app-my-submissions .empty-icon { color:var(--cdm-royal-blue); font-size:2rem; }
 app-my-submissions :is(a,button):focus-visible { outline:3px solid color-mix(in srgb, var(--cdm-btn-primary) 33%, transparent); outline-offset:3px; }
-@media(max-width:720px) { app-my-submissions .submission-grid { grid-template-columns:1fr; } }
-@media(max-width:520px) { app-my-submissions .submissions-page { padding-inline:.85rem; }.submission-summary { align-items:flex-start; }.submission-summary>a { align-self:center; font-size:.72rem; }.card-heading { align-items:flex-start; }.status { font-size:.68rem; }.actions a { flex:1 1 45%; } }
+@media(max-width:720px) {
+  app-my-submissions {
+    display:block;
+    width:100vw !important;
+    max-width:100vw !important;
+    min-width:0 !important;
+    margin:0;
+    overflow-x:hidden;
+  }
+  app-my-submissions .submissions-page,
+  app-my-submissions main.submissions-page,
+  app-my-submissions .container-xl,
+  app-my-submissions .submission-content,
+  app-my-submissions .submission-toolbar,
+  app-my-submissions .submission-grid,
+  app-my-submissions .submission-card {
+    box-sizing:border-box;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+  }
+  app-my-submissions .submissions-page { margin-inline:0 !important; padding-inline:1rem !important; }
+  app-my-submissions .submission-grid { grid-template-columns:minmax(0,1fr); }
+  app-my-submissions .submission-card,
+  app-my-submissions .feedback,
+  app-my-submissions .history,
+  app-my-submissions .history-entry { overflow-wrap:anywhere; }
+}
+@media(max-width:520px) {
+  app-my-submissions .submissions-page { padding-inline:.85rem; }
+  app-my-submissions .submission-toolbar { grid-template-columns:minmax(0,1fr); }
+  app-my-submissions .submission-toolbar label:first-child,
+  app-my-submissions .results-count { grid-column:1; }
+  app-my-submissions .submission-summary { align-items:flex-start; }
+  app-my-submissions .submission-summary>a { align-self:center; font-size:.72rem; }
+  app-my-submissions .card-heading { align-items:flex-start; }
+  app-my-submissions .status { font-size:.68rem; }
+  app-my-submissions .actions {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    width:100%;
+    min-width:0;
+  }
+  app-my-submissions .actions a,
+  app-my-submissions .actions button {
+    box-sizing:border-box;
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    min-height:42px;
+    font-size:.8rem;
+    line-height:1.3;
+    visibility:visible;
+    opacity:1;
+  }
+  app-my-submissions .actions a {
+    justify-content:center;
+    gap:.4rem;
+    padding:.55rem .7rem;
+    color:var(--cdm-royal-blue) !important;
+    text-indent:0;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  app-my-submissions .pagination {
+    display:flex;
+    justify-content:flex-start;
+    flex-wrap:nowrap;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    overflow-x:auto;
+    padding:.25rem 0 .5rem;
+    scrollbar-width:thin;
+  }
+  app-my-submissions .pagination-pages { flex:0 0 auto; }
+  app-my-submissions .pagination-button { flex:0 0 auto; }
+}
