@@ -1,4 +1,4 @@
-/** Public sitemap allowlist. Keep this limited to the six approved landing pages. */
+/** Stable public landing pages. Dynamic inventory is added by the SEO gateway. */
 export const SITEMAP_URLS = Object.freeze([
   'https://cdm360.in/',
   'https://cdm360.in/services',
@@ -6,6 +6,7 @@ export const SITEMAP_URLS = Object.freeze([
   'https://cdm360.in/tourism',
   'https://cdm360.in/essential-services',
   'https://cdm360.in/jobs',
+  'https://cdm360.in/news',
 ]);
 
 /** Approved, locally authored destination guides with checked official sources. */

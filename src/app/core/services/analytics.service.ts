@@ -17,7 +17,13 @@ export type AnalyticsEvent =
   | 'job_contact_click'
   | 'service_registration_completed'
   | 'business_registration_completed'
-  | 'booking_confirmed';
+  | 'booking_confirmed'
+  | 'news_article_view'
+  | 'news_category_select'
+  | 'news_share'
+  | 'news_search'
+  | 'news_related_article_click'
+  | 'news_external_link_click';
 
 export type ContactMethod = 'phone' | 'whatsapp' | 'email' | 'website' | 'other';
 export type ContentLanguage = 'en' | 'ta';
@@ -75,6 +81,7 @@ const LANDING_PAGE_TITLES: Readonly<Record<string, string>> = {
   '/tourism': 'Chidambaram Travel Guide, Stays & Local Services | CDM 360',
   '/essential-services': 'Essential Local Services in Chidambaram | CDM 360',
   '/jobs': 'Jobs in Chidambaram | CDM 360',
+  '/news': 'Chidambaram Today — Local News | CDM 360',
   '/tourism/nataraja-temple-guide': 'Chidambaram Nataraja Temple Guide | CDM 360',
   '/tourism/pichavaram-mangrove-forest': 'Pichavaram Mangrove Forest Visitor Guide | CDM 360',
 };
@@ -252,6 +259,11 @@ export class AnalyticsService {
     if (segments[0] === 'marketplace' && segments[1] === 'category') {
       return segments.length === 3 && SAFE_SLUG_PATTERN.test(segments[2]);
     }
+    if (segments[0] === 'news' && segments.length === 1) return true;
+    if (segments[0] === 'news' && segments[1] === 'category') {
+      return segments.length === 3 && SAFE_SLUG_PATTERN.test(segments[2]);
+    }
+    if (segments[0] === 'news') return segments.length === 2 && SAFE_SLUG_PATTERN.test(segments[1]);
     if (segments[0] === 'services' && segments[1] === 'category') {
       return segments.length === 3 && SAFE_SLUG_PATTERN.test(segments[2]);
     }
@@ -277,6 +289,8 @@ export class AnalyticsService {
     if (path.startsWith('/jobs/')) return '/jobs/:job';
     if (path.startsWith('/marketplace/item/')) return '/marketplace/item/:listing';
     if (path.startsWith('/marketplace/category/')) return '/marketplace/category/:category';
+    if (path.startsWith('/news/category/')) return '/news/category/:category';
+    if (path.startsWith('/news/')) return '/news/:article';
     return path;
   }
 
@@ -288,6 +302,8 @@ export class AnalyticsService {
       return `${label} in Chidambaram | CDM 360`;
     }
     if (path.startsWith('/services/') || path.startsWith('/providers/')) return 'Public service | CDM 360';
+    if (path.startsWith('/news/category/')) return 'News category | Chidambaram Today';
+    if (path.startsWith('/news/')) return 'Local news | Chidambaram Today';
     return 'Public page | CDM 360';
   }
 

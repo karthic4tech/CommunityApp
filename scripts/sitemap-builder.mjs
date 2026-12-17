@@ -1,7 +1,7 @@
 const SITE_ORIGIN = 'https://cdm360.in';
 const MAX_SITEMAP_URLS = 50_000;
 const MAX_SITEMAP_BYTES = 50 * 1024 * 1024;
-const PUBLIC_ROUTE_PATTERN = /^\/(?:|tourism(?:\/[a-z0-9-]+)*|services(?:\/[a-z0-9-]+)*|providers(?:\/[a-z0-9-]+)*|businesses|essential-services|jobs)$/;
+const PUBLIC_ROUTE_PATTERN = /^\/(?:|tourism(?:\/[a-z0-9-]+)*|services(?:\/[a-z0-9-]+)*|providers(?:\/[a-z0-9-]+)*|businesses|essential-services|jobs|news(?:\/[a-z0-9-]+|\/category\/[a-z0-9-]+)?)$/;
 const PRIVATE_ROUTE_SEGMENTS = new Set([
   'account', 'admin', 'auth', 'login', 'register', 'submit', 'my-submissions',
   'my-lodging-inquiries', 'service-search', 'password-reset',

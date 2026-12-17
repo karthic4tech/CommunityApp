@@ -26,7 +26,7 @@ function setup({ listings = [listing], categories = [{
   name_en: 'Auto Rickshaw Services',
   name_ta: 'ஆட்டோ ரிக்ஷா சேவை',
   updated_at: '2026-11-20T12:00:00.000Z',
-}], pageHtml = htmlWithState({}), failInventory = false, failStatus = false, upstreamStatus = 503, timeout = false, invalidResponse = false, assetStatus = 200, assetThrows = false } = {}) {
+}], newsCategories = [], newsArticles = [], newsRedirects = [], pageHtml = htmlWithState({}), failInventory = false, failStatus = false, upstreamStatus = 503, timeout = false, invalidResponse = false, assetStatus = 200, assetThrows = false } = {}) {
   const requests = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
@@ -39,6 +39,23 @@ function setup({ listings = [listing], categories = [{
     }
     if (failInventory || failStatus) return Response.json({ code: 'TEST_ERROR', message: 'upstream test failure' }, { status: upstreamStatus });
     if (requestUrl.pathname.endsWith('/service_categories')) return Response.json(categories);
+    if (requestUrl.pathname.endsWith('/news_categories')) return Response.json(newsCategories);
+    if (requestUrl.pathname.endsWith('/news_slug_redirects')) {
+      const redirectFilter = requestUrl.searchParams.get('old_slug');
+      const oldSlug = redirectFilter?.startsWith('eq.') ? redirectFilter.slice(3) : null;
+      return Response.json(newsRedirects.filter(row => row.old_slug === oldSlug));
+    }
+    if (requestUrl.pathname.endsWith('/news_articles')) {
+      const slugFilter = requestUrl.searchParams.get('slug');
+      const slug = slugFilter?.startsWith('eq.') ? slugFilter.slice(3) : null;
+      const categoryFilter = requestUrl.searchParams.get('news_categories.slug');
+      const categorySlug = categoryFilter?.startsWith('eq.') ? categoryFilter.slice(3) : null;
+      return Response.json(newsArticles.filter(row => row.status === 'published'
+        && row.published_at && Date.parse(row.published_at) <= Date.now()
+        && row.news_categories?.is_active
+        && (!slug || row.slug === slug)
+        && (!categorySlug || row.news_categories.slug === categorySlug)));
+    }
     if (requestUrl.pathname.endsWith('/service_listings')) {
       if (invalidResponse) return Response.json({ unexpected: true });
       const idFilter = requestUrl.searchParams.get('id');
@@ -102,6 +119,98 @@ test('returns 503, not an empty successful sitemap, when Supabase inventory is u
     assert.equal(await response.text(), 'Sitemap temporarily unavailable.');
   } finally {
     fixture.restore();
+  }
+});
+
+test('adds only active-category published news articles to the live sitemap', async () => {
+  const article = {
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    slug: 'temple-festival-update',
+    category_id: 'news-category',
+    published_at: '2026-12-01T12:00:00.000Z',
+    updated_at: new Date(Date.now() - 30_000).toISOString(),
+    status: 'published',
+    news_categories: { slug: 'temple-festivals', is_active: true },
+  };
+  const fixture = setup({ newsCategories: [{ id: 'news-category', slug: 'temple-festivals', is_active: true }], newsArticles: [article] });
+  try {
+    const response = await worker.fetch(new Request('https://cdm360.in/sitemap.xml'), fixture.env);
+    const xml = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(xml, /https:\/\/cdm360\.in\/news\/temple-festival-update/);
+    assert.match(xml, /https:\/\/cdm360\.in\/news\/category\/temple-festivals/);
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('published news routes are checked live and old slugs receive a permanent redirect', async () => {
+  const current = {
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    slug: 'temple-festival-update',
+    published_at: '2026-12-01T12:00:00.000Z',
+    status: 'published',
+    news_categories: { slug: 'temple-festivals', is_active: true },
+  };
+  const fixture = setup({
+    newsArticles: [current],
+    newsRedirects: [{ old_slug: 'old-festival-url', news_articles: current }],
+  });
+  try {
+    const published = await worker.fetch(new Request('https://cdm360.in/news/temple-festival-update'), fixture.env);
+    assert.equal(published.status, 200);
+    const missing = await worker.fetch(new Request('https://cdm360.in/news/not-published-yet'), fixture.env);
+    assert.equal(missing.status, 404);
+    const redirect = await worker.fetch(new Request('https://cdm360.in/news/old-festival-url'), fixture.env);
+    assert.equal(redirect.status, 301);
+    assert.equal(redirect.headers.get('location'), 'https://cdm360.in/news/temple-festival-update');
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('category routes are limited to active categories with published news', async () => {
+  const article = {
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    slug: 'education-update',
+    published_at: '2026-12-01T12:00:00.000Z',
+    status: 'published',
+    news_categories: { slug: 'education-colleges', is_active: true },
+  };
+  const fixture = setup({ newsArticles: [article] });
+  try {
+    const active = await worker.fetch(new Request('https://cdm360.in/news/category/education-colleges'), fixture.env);
+    assert.equal(active.status, 200);
+    const empty = await worker.fetch(new Request('https://cdm360.in/news/category/empty-category'), fixture.env);
+    assert.equal(empty.status, 404);
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('retracted articles stay private and news routes fail closed during dependency outages', async () => {
+  const retracted = {
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    slug: 'retracted-alert',
+    published_at: '2026-12-01T12:00:00.000Z',
+    status: 'retracted',
+    news_categories: { slug: 'public-notices', is_active: true },
+  };
+  const privateFixture = setup({ newsArticles: [retracted] });
+  try {
+    const response = await worker.fetch(new Request('https://cdm360.in/news/retracted-alert'), privateFixture.env);
+    assert.equal(response.status, 404);
+  } finally {
+    privateFixture.restore();
+  }
+
+  const outageFixture = setup({ failStatus: true });
+  try {
+    const response = await worker.fetch(new Request('https://cdm360.in/news/retracted-alert'), outageFixture.env);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('x-cdm-diagnostic-code'), 'SEO-PUBLICATION-CHECK-503');
+  } finally {
+    outageFixture.restore();
   }
 });
 

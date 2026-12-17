@@ -1,0 +1,17 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LanguageService } from '../core/services/language.service';
+import { SeoService } from '../core/services/seo.service';
+import { NewsArticle, NewsCategory } from './news.models';
+import { NewsService } from './news.service';
+
+@Component({selector:'app-news-category',imports:[DatePipe,RouterLink],changeDetection:ChangeDetectionStrategy.OnPush,template:`<main class="page"><p><a routerLink="/news">← {{ta()?'செய்திகளுக்குத் திரும்பு':'All news'}}</a></p>@if(category();as c){<header><p class="eyebrow">CHIDAMBARAM TODAY</p><h1>{{ta()?c.name_ta:c.name_en}}</h1><p>{{ta()?c.description_ta:c.description_en}}</p></header>@if(articles().length){<section class="list">@for(a of articles();track a.id){<article><p>{{a.published_at|date:'mediumDate'}}</p><h2><a [routerLink]="['/news',a.slug]">{{ta()?a.title_ta:(a.title_en||a.title_ta)}}</a></h2><p>{{ta()?a.summary_ta:(a.summary_en||a.summary_ta)}}</p></article>}</section>}@else{<p role="status">{{ta()?'இந்த வகையில் செய்திகள் இல்லை.':'No stories in this category yet.'}}</p>}}@else if(!loading()){<h1>{{ta()?'வகை கிடைக்கவில்லை':'Category not found'}}</h1>}@else{<p role="status">{{ta()?'ஏற்றப்படுகிறது…':'Loading…'}}</p>}</main>`,styles:[`.page{width:min(100% - 2rem,900px);margin:auto;padding:1.5rem 0 4rem;color:#102a43}.eyebrow{color:#a46a17;font-size:.72rem;font-weight:850;letter-spacing:.13em}header{padding:1.5rem 0;border-bottom:1px solid #dce4ec}h1{font-size:clamp(2rem,5vw,3rem)}.list article{padding:1.2rem 0;border-bottom:1px solid #e2e8f0}.list h2{font-size:1.35rem}.list h2 a{color:#102a43;text-decoration:none}.list p{line-height:1.7;color:#52677a}`]})
+export class NewsCategoryComponent{
+ private readonly api=inject(NewsService);private readonly route=inject(ActivatedRoute);private readonly seo=inject(SeoService);private readonly lang=inject(LanguageService);
+ protected readonly ta=()=>this.lang.language()==='ta';protected readonly category=signal<NewsCategory|null>(null);protected readonly articles=signal<NewsArticle[]>([]);protected readonly loading=signal(true);
+  private loadGeneration=0;
+  constructor(){this.route.paramMap.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(params=>void this.load(params.get('slug')??''));}
+  private async load(slug:string):Promise<void>{const generation=++this.loadGeneration;this.loading.set(true);this.category.set(null);this.articles.set([]);try{const category=await this.api.category(slug);if(generation!==this.loadGeneration)return;this.category.set(category);if(!category){this.seo.setNoIndex(`/news/category/${slug}`);return;}this.articles.set(await this.api.latest({categoryId:category.id,limit:24}));if(generation!==this.loadGeneration)return;this.seo.update({title:`${category.name_en} — ${category.name_ta} | Chidambaram Today`,description:category.description_en||`Latest ${category.name_en} updates from Chidambaram.`,path:`/news/category/${category.slug}`,structuredData:{'@context':'https://schema.org','@type':'CollectionPage',name:category.name_en,url:`https://cdm360.in/news/category/${category.slug}`}});}catch{if(generation===this.loadGeneration){this.category.set(null);this.seo.setNoIndex(`/news/category/${slug}`);}}finally{if(generation===this.loadGeneration)this.loading.set(false);}}
+}

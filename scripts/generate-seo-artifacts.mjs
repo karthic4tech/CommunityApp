@@ -12,7 +12,7 @@ const staticRoutes = [
   ...ADDITIONAL_SEO_PATHS,
 ];
 const nonIndexablePrerenderRoutes = ['/admin/login'];
-const publicRoutePath = /^\/(?:tourism|services|providers|businesses|essential-services|jobs)(?:\/[a-z0-9-]+)*$/;
+const publicRoutePath = /^\/(?:tourism|services|providers|businesses|essential-services|jobs|news)(?:\/[a-z0-9-]+)*$/;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const listingSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-f0-9]{8}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,6 +67,18 @@ async function main() {
     .eq('service_providers.verification_status', 'verified')
     .not('slug', 'is', null)
     .order('slug'));
+  const [newsCategories, newsArticles] = await Promise.all([
+    fetchAll(() => supabase.from('news_categories')
+      .select('id,slug,name_en,name_ta,updated_at')
+      .eq('is_active', true)
+      .order('slug')),
+    fetchAll(() => supabase.from('news_articles')
+      .select('id,slug,category_id,title_ta,summary_ta,body_ta,published_at,updated_at,news_categories!inner(is_active)')
+      .eq('status', 'published')
+      .lte('published_at', new Date().toISOString())
+      .eq('news_categories.is_active', true)
+      .order('slug')),
+  ]);
 
   const categoryById = new Map(categories.map((category) => [category.id, category]));
   const listingCountByCategoryId = new Map();
@@ -91,6 +103,10 @@ async function main() {
   const listingRoutes = [];
   const canonicalSitemapEntries = staticRoutes.map((path) => ({ path }));
   const indexableListingRoutes = [];
+  const newsCategoryRoutes = [];
+  const indexableNewsRoutes = [];
+  const newsCounts = new Map();
+  const newsCategoryLastmod = new Map();
 
   for (const category of categories) {
     if ((listingCountByCategoryId.get(category.id) ?? 0) < minimumCategoryListings
@@ -132,11 +148,35 @@ async function main() {
     canonicalSitemapEntries.push({ path, lastmod: listing.updated_at ?? listing.published_at });
   }
 
+  const newsCategoryById = new Map(newsCategories.map((category) => [category.id, category]));
+  for (const article of newsArticles) {
+    if (!slugPattern.test(article.slug ?? '') || !article.published_at
+      || Date.parse(article.published_at) > Date.now()
+      || (article.title_ta?.trim().length ?? 0) < 3
+      || (article.summary_ta?.trim().length ?? 0) < 10
+      || (article.body_ta?.trim().length ?? 0) < 100) continue;
+    const category = newsCategoryById.get(article.category_id);
+    if (!category || !slugPattern.test(category.slug ?? '')) continue;
+    const path = `/news/${article.slug}`;
+    indexableNewsRoutes.push(path);
+    canonicalSitemapEntries.push({ path, lastmod: article.updated_at ?? article.published_at });
+    newsCounts.set(category.id, (newsCounts.get(category.id) ?? 0) + 1);
+    newsCategoryLastmod.set(category.id, latestTimestamp(newsCategoryLastmod.get(category.id), article.updated_at ?? article.published_at));
+  }
+  for (const category of newsCategories) {
+    if ((newsCounts.get(category.id) ?? 0) < 1 || !slugPattern.test(category.slug ?? '')) continue;
+    const path = `/news/category/${category.slug}`;
+    newsCategoryRoutes.push(path);
+    canonicalSitemapEntries.push({ path, lastmod: latestTimestamp(category.updated_at, newsCategoryLastmod.get(category.id)) });
+  }
+
   const routeSet = new Set([
     ...staticRoutes,
     ...canonicalCategoryRoutes,
     ...legacyCategoryRoutes,
     ...listingRoutes,
+    ...newsCategoryRoutes,
+    ...indexableNewsRoutes,
   ]);
   const routes = [...routeSet].filter((path) =>
     path === '/' || publicRoutePath.test(path),
@@ -152,7 +192,7 @@ async function main() {
   ].join('\n');
   const generatedIndexablePaths = [
     '// Generated alongside the sitemap from the shared public SEO inventory policy.',
-    `export const SEO_INDEXABLE_PATHS: readonly string[] = ${JSON.stringify([...staticRoutes, ...canonicalCategoryRoutes, ...indexableListingRoutes].sort(), null, 2)};`,
+    `export const SEO_INDEXABLE_PATHS: readonly string[] = ${JSON.stringify([...staticRoutes, ...canonicalCategoryRoutes, ...indexableListingRoutes, ...newsCategoryRoutes, ...indexableNewsRoutes].sort(), null, 2)};`,
     '',
   ].join('\n');
   if (routes.length > maxPublicRoutes) {

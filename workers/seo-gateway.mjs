@@ -12,6 +12,7 @@ const STATIC_PATHS = [
   ...SITEMAP_URLS.map((url) => new URL(url).pathname),
   ...ADDITIONAL_SEO_PATHS,
 ];
+const NEWS_ARTICLE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function response(body, status, contentType = 'text/plain; charset=utf-8', diagnosticCode) {
   const headers = {
@@ -238,6 +239,17 @@ function listingOptions() {
   };
 }
 
+function publicNewsOptions() {
+  return {
+    select: 'id,slug,category_id,published_at,updated_at,content_type,news_categories!inner(is_active)',
+    status: 'eq.published',
+    content_type: 'neq.external',
+    published_at: `lte.${new Date().toISOString()}`,
+    'news_categories.is_active': 'eq.true',
+    order: 'slug.asc,id.asc',
+  };
+}
+
 function newest(left, right) {
   if (!right) return left ?? null;
   if (!left) return right;
@@ -245,9 +257,15 @@ function newest(left, right) {
 }
 
 async function generateSitemapEntries(env, request) {
-  const [categories, listings] = await Promise.all([
+  const [categories, listings, newsCategories, newsArticles] = await Promise.all([
     fetchRows(env, 'service_categories', inventoryOptions(), request),
     fetchRows(env, 'service_listings', listingOptions(), request),
+    fetchRows(env, 'news_categories', {
+      select: 'id,slug,name_en,name_ta,updated_at',
+      is_active: 'eq.true',
+      order: 'slug.asc,id.asc',
+    }, request),
+    fetchRows(env, 'news_articles', publicNewsOptions(), request),
   ]);
   const categoryById = new Map(categories.map((category) => [category.id, category]));
   const listingCount = new Map();
@@ -282,10 +300,32 @@ async function generateSitemapEntries(env, request) {
     if (path) categoryEntries.push({ path, lastmod: categoryLastmod.get(category.id) ?? category.updated_at ?? null });
   }
 
+  const categoryNewsCount = new Map();
+  const categoryNewsLastmod = new Map();
+  const newsEntries = [];
+  for (const article of newsArticles) {
+    if (article.content_type === 'external'
+      || !NEWS_ARTICLE_SLUG.test(article.slug ?? '')
+      || article.news_categories?.is_active !== true
+      || !article.published_at
+      || Date.parse(article.published_at) > Date.now()) continue;
+    newsEntries.push({ path: `/news/${article.slug}`, lastmod: article.updated_at ?? article.published_at });
+    categoryNewsCount.set(article.category_id, (categoryNewsCount.get(article.category_id) ?? 0) + 1);
+    categoryNewsLastmod.set(article.category_id, newest(categoryNewsLastmod.get(article.category_id), article.updated_at ?? article.published_at));
+  }
+  const newsCategoryEntries = newsCategories
+    .filter((category) => (categoryNewsCount.get(category.id) ?? 0) > 0 && NEWS_ARTICLE_SLUG.test(category.slug ?? ''))
+    .map((category) => ({
+      path: `/news/category/${category.slug}`,
+      lastmod: newest(category.updated_at, categoryNewsLastmod.get(category.id)),
+    }));
+
   return [
     ...STATIC_PATHS.map((path) => ({ path })),
     ...categoryEntries,
     ...listingEntries,
+    ...newsCategoryEntries,
+    ...newsEntries,
   ];
 }
 
@@ -339,6 +379,53 @@ function detailRoute(path) {
     return { column: 'id', value: segments[1] };
   }
   return null;
+}
+
+function newsSlugRoute(path) {
+  const segments = path.split('/').filter(Boolean);
+  return segments.length === 2 && segments[0] === 'news' && NEWS_ARTICLE_SLUG.test(segments[1])
+    ? segments[1]
+    : null;
+}
+
+async function publishedNewsDetail(env, slug, request) {
+  const rows = await fetchRows(env, 'news_articles', {
+    select: 'id,slug,status,published_at,content_type,news_categories!inner(is_active)',
+    slug: `eq.${slug}`,
+    status: 'eq.published',
+    content_type: 'neq.external',
+    published_at: `lte.${new Date().toISOString()}`,
+    'news_categories.is_active': 'eq.true',
+    limit: '1',
+  }, request);
+  return rows[0] ?? null;
+}
+
+async function publishedNewsRedirect(env, slug, request) {
+  const rows = await fetchRows(env, 'news_slug_redirects', {
+    select: 'old_slug,news_articles!inner(slug,status,published_at,content_type,news_categories!inner(is_active))',
+    old_slug: `eq.${slug}`,
+    'news_articles.status': 'eq.published',
+    'news_articles.content_type': 'neq.external',
+    'news_articles.published_at': `lte.${new Date().toISOString()}`,
+    'news_articles.news_categories.is_active': 'eq.true',
+    limit: '1',
+  }, request);
+  const canonicalSlug = rows[0]?.news_articles?.slug;
+  return typeof canonicalSlug === 'string' && NEWS_ARTICLE_SLUG.test(canonicalSlug) ? canonicalSlug : null;
+}
+
+async function publicNewsCategoryHasStories(env, slug, request) {
+  const rows = await fetchRows(env, 'news_articles', {
+    select: 'id,content_type,news_categories!inner(slug,is_active)',
+    status: 'eq.published',
+    content_type: 'neq.external',
+    published_at: `lte.${new Date().toISOString()}`,
+    'news_categories.slug': `eq.${slug}`,
+    'news_categories.is_active': 'eq.true',
+    limit: '1',
+  }, request);
+  return rows.length > 0;
 }
 
 async function publishedDetail(env, route, request) {
@@ -412,6 +499,8 @@ function isKnownSpaRoute(path) {
   if (/^\/(?:services|businesses|essential-services|jobs|tourism|marketplace|help)$/.test(path)) return true;
   if (/^\/services\/[a-z0-9-]+(?:\/[a-z0-9-]+){0,2}$/.test(path)) return true;
   if (/^\/(?:providers|jobs|help|tourism)\/[a-z0-9-]+$/.test(path)) return true;
+  if (path === '/news' || /^\/news\/category\/[a-z0-9-]+$/.test(path)) return true;
+  if (newsSlugRoute(path)) return true;
   if (/^\/marketplace\/(?:sell|edit\/[^/]+|my-listings|favourites|my-enquiries|item\/[^/]+\/[^/]+|category\/[^/]+)$/.test(path)) return true;
   return false;
 }
@@ -424,6 +513,8 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
   const html = await responseFromAssets.text();
   const parsed = listingState(html, request, path);
   const route = detailRoute(path);
+  const newsSlug = newsSlugRoute(path);
+  const newsCategorySlug = /^\/news\/category\/([a-z0-9-]+)$/.exec(path)?.[1] ?? null;
   const listingLinkPresent = /href=["']\/services\/[a-z0-9-]+-[a-f0-9]{8}(?:[/?#"])/i.test(html)
     || /href=["']\/providers\/[0-9a-f]{8}-[0-9a-f-]{27}(?:[/?#"])/i.test(html);
   if (!parsed.valid || (listingLinkPresent && !parsed.foundState)) {
@@ -433,6 +524,29 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
   }
 
   try {
+    if (newsCategorySlug && !await publicNewsCategoryHasStories(env, newsCategorySlug, request)) {
+      return response('Not found.', 404);
+    }
+    if (newsSlug) {
+      const published = await publishedNewsDetail(env, newsSlug, request);
+      if (!published) {
+        const redirectSlug = await publishedNewsRedirect(env, newsSlug, request);
+        if (redirectSlug) {
+          return new Response(request.method === 'HEAD' ? null : 'Article URL changed.', {
+            status: 301,
+            headers: {
+              Location: `${SITE_ORIGIN}/news/${redirectSlug}`,
+              'Cache-Control': 'no-store, max-age=0',
+              'CDN-Cache-Control': 'no-store',
+              'X-Content-Type-Options': 'nosniff',
+              'Referrer-Policy': 'strict-origin-when-cross-origin',
+            },
+          });
+        }
+        return response('Not found.', 404);
+      }
+      if (published.slug !== newsSlug) return response('Not found.', 404);
+    }
     if (route) {
       const published = await publishedDetail(env, route, request);
       if (!published) return response('Not found.', 404);

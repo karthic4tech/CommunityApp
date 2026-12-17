@@ -12,6 +12,7 @@ export interface PageSeo {
   readonly image?: string;
   readonly robots?: RobotsDirective;
   readonly language?: 'en' | 'ta';
+  readonly openGraphType?: 'website' | 'article';
   readonly structuredData?: StructuredData | readonly StructuredData[];
 }
 
@@ -42,7 +43,7 @@ export class SeoService {
     this.document.documentElement.lang = language === 'ta' ? 'ta-IN' : 'en-IN';
     this.setMeta('name', 'description', description);
     this.setMeta('name', 'robots', page.robots ?? 'index,follow');
-    this.setMeta('property', 'og:type', 'website');
+    this.setMeta('property', 'og:type', page.openGraphType ?? 'website');
     this.setMeta('property', 'og:site_name', 'CDM 360');
     this.setMeta('property', 'og:title', title);
     this.setMeta('property', 'og:description', description);

@@ -55,6 +55,11 @@ import { AdminReviewService } from '../core/services/admin-review.service';
           <a routerLink="/admin/help">{{ i18n.language() === 'ta' ? 'உதவியை நிர்வகிக்கவும்' : 'Manage Help Center' }}</a>
         </article>
         <article class="card col-12 col-md-6">
+          <h2>{{ i18n.language() === 'ta' ? 'சிதம்பரம் இன்று செய்திகள்' : 'Chidambaram Today news' }}</h2>
+          <p>{{ i18n.language() === 'ta' ? 'உள்ளூர் செய்திகளை உருவாக்கி, திருத்தி, தலையங்கப் பணிகளை நிர்வகிக்கவும்.' : 'Create and edit local news stories, manage editorial workflows and news categories.' }}</p>
+          <a routerLink="/admin/news">{{ i18n.language() === 'ta' ? 'செய்திகளை நிர்வகிக்கவும்' : 'Open news editorial desk' }}</a>
+        </article>
+        <article class="card col-12 col-md-6">
           <h2>{{ i18n.language() === 'ta' ? 'சேவை அடைவு' : 'Service directory' }}</h2>
           <p>{{ i18n.language() === 'ta' ? 'வழங்குநர்கள், சேவைகள் மற்றும் வகைகளை நிர்வகிக்கும் கருவிகள் இங்கே சேர்க்கப்படும்.' : 'Directory management tools for providers, listings and categories can be added here.' }}</p>
           <a routerLink="/services">{{ i18n.language() === 'ta' ? 'பொது அடைவைக் காண்க' : 'View public directory' }}</a>

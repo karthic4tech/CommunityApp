@@ -266,7 +266,15 @@ export class CommunityHubComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    void this.load();
+    void this.load().catch((error: unknown) => {
+      const value = error as { code?: unknown; name?: unknown };
+      console.error('[Community hub] Initial data load failed', {
+        code: typeof value?.code === 'string' ? value.code : undefined,
+        errorName: typeof value?.name === 'string' ? value.name : undefined,
+      });
+      this.providersError.set(true);
+      this.providersLoading.set(false);
+    });
     this.resumeCarousel();
   }
   private async load(): Promise<void> { await Promise.all([this.categoryService.load(), this.loadProviders(), this.loadLocations()]); }
