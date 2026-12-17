@@ -26,7 +26,7 @@ function setup({ listings = [listing], categories = [{
   name_en: 'Auto Rickshaw Services',
   name_ta: 'ஆட்டோ ரிக்ஷா சேவை',
   updated_at: '2026-11-20T12:00:00.000Z',
-}], newsCategories = [], newsArticles = [], newsRedirects = [], pageHtml = htmlWithState({}), failInventory = false, failStatus = false, upstreamStatus = 503, timeout = false, invalidResponse = false, assetStatus = 200, assetThrows = false } = {}) {
+}], newsCategories = [], newsArticles = [], newsVideos = [], newsRedirects = [], pageHtml = htmlWithState({}), failInventory = false, failStatus = false, upstreamStatus = 503, timeout = false, invalidResponse = false, assetStatus = 200, assetThrows = false } = {}) {
   const requests = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
@@ -55,6 +55,13 @@ function setup({ listings = [listing], categories = [{
         && row.news_categories?.is_active
         && (!slug || row.slug === slug)
         && (!categorySlug || row.news_categories.slug === categorySlug)));
+    }
+    if (requestUrl.pathname.endsWith('/news_videos')) {
+      const slugFilter = requestUrl.searchParams.get('slug');
+      const slug = slugFilter?.startsWith('eq.') ? slugFilter.slice(3) : null;
+      return Response.json(newsVideos.filter((row) => row.status === 'published'
+        && row.published_at && Date.parse(row.published_at) <= Date.now()
+        && (!slug || row.slug === slug)));
     }
     if (requestUrl.pathname.endsWith('/service_listings')) {
       if (invalidResponse) return Response.json({ unexpected: true });

@@ -7,6 +7,7 @@
 /news/2026
 /news/category/temple-festivals
 /news/external-fb5d677b-6f0
+/news/videos
 /services
 /services/60th-wedding-anniversary-6e7df030
 /services/a-r-biryani-68050d2c

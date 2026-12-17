@@ -23,7 +23,15 @@ export type AnalyticsEvent =
   | 'news_share'
   | 'news_search'
   | 'news_related_article_click'
-  | 'news_external_link_click';
+  | 'news_external_link_click'
+  | 'instant_service_request_start'
+  | 'instant_service_request_submit'
+  | 'instant_service_provider_accept'
+  | 'instant_service_request_complete'
+  | 'offer_view'
+  | 'offer_contact_click'
+  | 'offer_share'
+  | 'offer_filter_apply';
 
 export type ContactMethod = 'phone' | 'whatsapp' | 'email' | 'website' | 'other';
 export type ContentLanguage = 'en' | 'ta';
@@ -40,6 +48,7 @@ export interface AnalyticsEventParameters {
   readonly page_section?: string;
   readonly content_language?: ContentLanguage;
   readonly result_count?: number;
+  readonly public_offer_id?: string;
 }
 
 export interface AnalyticsConfig {
@@ -70,6 +79,10 @@ const TAG_MANAGER_ID_PATTERN = /^GTM-[A-Z0-9]+$/;
 const MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]{6,}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SAFE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PRIVATE_WORKFLOW_EVENTS: readonly AnalyticsEvent[] = [
+  'instant_service_provider_accept',
+  'instant_service_request_complete',
+];
 const TOURISM_GUIDE_PAGE_PATHS = new Set([
   '/tourism/nataraja-temple-guide',
   '/tourism/pichavaram-mangrove-forest',
@@ -81,6 +94,8 @@ const LANDING_PAGE_TITLES: Readonly<Record<string, string>> = {
   '/tourism': 'Chidambaram Travel Guide, Stays & Local Services | CDM 360',
   '/essential-services': 'Essential Local Services in Chidambaram | CDM 360',
   '/jobs': 'Jobs in Chidambaram | CDM 360',
+  '/offers': 'Local Offers in Chidambaram | CDM 360',
+  '/instant-services': 'Request Local Services in Chidambaram | CDM 360',
   '/news': 'Chidambaram Today — Local News | CDM 360',
   '/tourism/nataraja-temple-guide': 'Chidambaram Nataraja Temple Guide | CDM 360',
   '/tourism/pichavaram-mangrove-forest': 'Pichavaram Mangrove Forest Visitor Guide | CDM 360',
@@ -156,17 +171,19 @@ export class AnalyticsService {
     if (!this.available() || this.consent() !== 'granted') return;
     const privateRegistrationConversion = !this.isPublicPage()
       && ['service_registration_completed', 'business_registration_completed'].includes(event);
-    if (!this.isPublicPage() && !privateRegistrationConversion) return;
-    this.ensureTagManager(privateRegistrationConversion);
+    const privateWorkflowEvent = !this.isPublicPage() && PRIVATE_WORKFLOW_EVENTS.includes(event);
+    if (!this.isPublicPage() && !privateRegistrationConversion && !privateWorkflowEvent) return;
+    this.ensureTagManager(privateRegistrationConversion || privateWorkflowEvent);
     if (privateRegistrationConversion) this.pushRouteState(true);
-    this.pushEvent(event, this.sanitizeParameters(parameters));
+    if (privateWorkflowEvent) this.pushPrivateEvent(event, this.sanitizeParameters(parameters));
+    else this.pushEvent(event, this.sanitizeParameters(parameters));
     if (privateRegistrationConversion) this.pushRouteState(false);
   }
 
   trackOnce(event: AnalyticsEvent, dedupeKey: string, parameters: AnalyticsEventParameters = {}): void {
     if (!this.available() || this.consent() !== 'granted'
       || (!this.isPublicPage()
-        && !['service_registration_completed', 'business_registration_completed'].includes(event))) return;
+        && !['service_registration_completed', 'business_registration_completed', ...PRIVATE_WORKFLOW_EVENTS].includes(event))) return;
     const key = `${this.currentNavigationId ?? -1}:${event}:${dedupeKey}`;
     if (this.publicEventsThisNavigation.has(key)) return;
     this.publicEventsThisNavigation.add(key);
@@ -242,6 +259,7 @@ export class AnalyticsService {
 
   private isAllowedPublicPath(path: string): boolean {
     if (Object.hasOwn(LANDING_PAGE_TITLES, path)) return true;
+    if (path === '/offers' || path === '/instant-services') return true;
     if (path === '/service-search' || path === '/account' || path.startsWith('/admin') || path.startsWith('/auth/')) return false;
     if (path === '/my-submissions' || path.startsWith('/my-submissions/')
       || path === '/my-lodging-inquiries' || path.startsWith('/my-lodging-inquiries/')
@@ -322,6 +340,7 @@ export class AnalyticsService {
       page_section?: string;
       content_language?: ContentLanguage;
       result_count?: number;
+      public_offer_id?: string;
     } = {};
     if (parameters.service_category && SAFE_SLUG_PATTERN.test(parameters.service_category)) {
       result.service_category = parameters.service_category;
@@ -346,6 +365,7 @@ export class AnalyticsService {
     if (Number.isInteger(parameters.result_count) && parameters.result_count! >= 0 && parameters.result_count! <= 10_000) {
       result.result_count = parameters.result_count;
     }
+    if (parameters.public_offer_id && UUID_PATTERN.test(parameters.public_offer_id)) result.public_offer_id = parameters.public_offer_id;
     return result;
   }
 
@@ -371,7 +391,7 @@ export class AnalyticsService {
     });
     this.pushConsentUpdate('granted');
     window.dataLayer.push(this.pageContext());
-    this.pushRouteState(this.isPublicPage() || allowPrivateRegistration);
+    this.pushRouteState(this.isPublicPage());
 
     const existingScript = this.document.querySelector<HTMLScriptElement>(
       `script[data-cdm360-gtm],script[src*="googletagmanager.com/gtm.js?id=${this.config.tagManagerId}"]`,
@@ -406,6 +426,14 @@ export class AnalyticsService {
     dataLayer?.push({
       event,
       ...this.pageContext(),
+      ...parameters,
+    });
+  }
+
+  private pushPrivateEvent(event: string, parameters: Readonly<Record<string, unknown>> = {}): void {
+    this.tagManagerWindow()?.dataLayer?.push({
+      event,
+      content_language: this.contentLanguage(),
       ...parameters,
     });
   }

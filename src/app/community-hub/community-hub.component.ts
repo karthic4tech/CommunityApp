@@ -106,6 +106,18 @@ interface HubSlide { readonly image: string; readonly alt: string; readonly eyeb
         }
 
         <app-hub-homepage-additions section="quick" />
+        <section class="local-connect-cards" aria-label="Local services and offers">
+          <a class="local-connect-card local-connect-card--service" routerLink="/instant-services">
+            <i class="bi bi-lightning-charge" aria-hidden="true"></i>
+            <span><strong>{{ i18n.language() === 'ta' ? 'உடனடி சேவை தேவையா?' : 'Need a Service Now?' }}</strong><small>{{ i18n.language() === 'ta' ? 'உள்ளூர் உதவியைக் கோருங்கள்' : 'Request help from local providers' }}</small></span>
+            <b>{{ i18n.language() === 'ta' ? 'சேவை கோரிக்கை' : 'Request Service' }} <i class="bi bi-arrow-up-right" aria-hidden="true"></i></b>
+          </a>
+          <a class="local-connect-card local-connect-card--offers" routerLink="/offers">
+            <i class="bi bi-tags" aria-hidden="true"></i>
+            <span><strong>{{ i18n.language() === 'ta' ? 'இன்றைய உள்ளூர் சலுகைகள்' : 'Today’s Local Offers' }}</strong><small>{{ i18n.language() === 'ta' ? 'உள்ளூர் கடைகளின் தற்போதைய சலுகைகள்' : 'Current promotions from local businesses' }}</small></span>
+            <b>{{ i18n.language() === 'ta' ? 'சலுகைகளைப் பாருங்கள்' : 'Explore Offers' }} <i class="bi bi-arrow-up-right" aria-hidden="true"></i></b>
+          </a>
+        </section>
         <section class="section categories-section" aria-labelledby="categories-title">
           <div class="section-heading"><div><p class="eyebrow">DISCOVER YOUR TOWN</p><h2 id="categories-title">Explore Categories</h2></div><a routerLink="/services">View all <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
           @if (categoriesLoading()) { <p class="state" role="status">Loading categories…</p> } @else if (categoriesError()) { <p class="state" role="alert">Categories are unavailable right now.</p> } @else { <div class="category-grid">@for (category of popularCategories(); track category.id) { @let appearance = categoryIcon(category); <a class="category-card" [routerLink]="['/services/category', category.slug]"><span class="category-icon" [style.--icon-color]="appearance.color" [style.--icon-bg]="appearance.background"><i [class]="'bi ' + appearance.icon" aria-hidden="true"></i></span><span>{{ i18n.language() === 'ta' ? category.nameTamil : category.nameEnglish }}</span></a> }</div> }
@@ -139,6 +151,18 @@ interface HubSlide { readonly image: string; readonly alt: string; readonly eyeb
     </main>
   `,
   styles: `
+    .local-connect-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:1.5rem 0 2rem; }
+    .local-connect-card { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:center; gap:10px 14px; min-width:0; padding:18px; border:1px solid #dce5ef; border-radius:16px; background:linear-gradient(120deg,#f0fdfa,#eff6ff); color:#102a4c; text-decoration:none; transition:transform .18s ease,box-shadow .18s ease; }
+    .local-connect-card:hover { transform:translateY(-2px); box-shadow:0 10px 26px #102a4c15; }
+    .local-connect-card>i { grid-row:span 2; display:grid; place-items:center; width:48px; height:48px; border-radius:14px; background:#d1fae5; color:#0d766e; font-size:1.35rem; }
+    .local-connect-card--offers>i { background:#dbeafe; color:#1d4e9e; }
+    .local-connect-card span { display:grid; gap:4px; min-width:0; }
+    .local-connect-card strong { color:#1d4e9e; font-size:1.05rem; }
+    .local-connect-card small { color:#475569; line-height:1.45; }
+    .local-connect-card b { grid-column:2; color:#087f69; font-size:.9rem; }
+    .local-connect-card--offers b { color:#1d4e9e; }
+    .local-connect-card:focus-visible { outline:3px solid #1d4e9e; outline-offset:3px; }
+    @media(max-width:650px){.local-connect-cards{grid-template-columns:minmax(0,1fr)}}
     .hub .hero .hub-search { flex-wrap:wrap; }
     .town-guide nav { display:flex; flex-wrap:wrap; gap:12px; margin-top:16px; }
     .town-guide nav a { display:inline-flex; align-items:center; min-height:44px; padding:8px 14px; border:1px solid #b8c9dc; border-radius:8px; color:#002050; font-weight:650; text-decoration:underline; text-underline-offset:3px; }

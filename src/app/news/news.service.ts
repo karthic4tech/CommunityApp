@@ -58,15 +58,17 @@ export class NewsService {
   }
 
   async article(slug: string): Promise<NewsArticle | null> {
-    const { data, error } = await this.db.client
+    const shareSlugMatch =
+      /-([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(slug);
+    let query = this.db.client
       .from('news_articles')
       .select(DETAIL_FIELDS)
-      .eq('slug', slug)
       .eq('status', 'published')
       .lte('published_at', new Date().toISOString())
       .neq('content_type', 'external')
-      .eq('category.is_active', true)
-      .maybeSingle();
+      .eq('category.is_active', true);
+    query = shareSlugMatch ? query.eq('id', shareSlugMatch[1]) : query.eq('slug', slug);
+    const { data, error } = await query.maybeSingle();
     if (error) throw error;
     if (!data) return null;
     const { data: photos, error: photosError } = await this.db.client

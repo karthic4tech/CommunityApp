@@ -385,7 +385,15 @@ export class NewsArticleComponent {
     }
   }
   protected async share(article: NewsArticle, method: 'whatsapp' | 'native'): Promise<void> {
-    const url = `https://cdm360.in/news/${article.slug}`;
+    const titleSlug = (article.title_en || article.title_ta)
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^\x00-\x7F]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 80);
+    const shareSlug = `${titleSlug || article.slug || 'news'}-${article.id}`;
+    const url = `https://cdm360.in/news/${encodeURIComponent(shareSlug)}`;
     this.analytics.track('news_share', {
       page_section: method,
       content_language: this.language.language(),

@@ -31,6 +31,11 @@ import { AdminReviewService } from '../core/services/admin-review.service';
           <a routerLink="/admin/listings/review">{{ i18n.language() === 'ta' ? 'மதிப்பாய்வு வரிசையைத் திறக்கவும்' : 'Open review queue' }}</a>
         </article>
         <article class="card col-12 col-md-6">
+          <h2>{{ i18n.language() === 'ta' ? 'சொத்து நிர்வாகம்' : 'Property management' }}</h2>
+          <p>{{ i18n.language() === 'ta' ? 'சொத்து பட்டியல்களை மதிப்பாய்வு செய்து, ஒப்புதல் அல்லது நிராகரிப்பு வழங்கவும்.' : 'Review property submissions, approve or reject listings, and manage availability.' }}</p>
+          <a routerLink="/admin/properties">{{ i18n.language() === 'ta' ? 'சொத்துகளை நிர்வகிக்கவும்' : 'Manage properties' }}</a>
+        </article>
+        <article class="card col-12 col-md-6">
           <h2>Job posting review</h2>
           <p>Review community job posts and approve, request changes or reject submissions.</p>
           <a routerLink="/admin/jobs/review">Open job review queue</a>
@@ -58,6 +63,7 @@ import { AdminReviewService } from '../core/services/admin-review.service';
           <h2>{{ i18n.language() === 'ta' ? 'சிதம்பரம் இன்று செய்திகள்' : 'Chidambaram Today news' }}</h2>
           <p>{{ i18n.language() === 'ta' ? 'உள்ளூர் செய்திகளை உருவாக்கி, திருத்தி, தலையங்கப் பணிகளை நிர்வகிக்கவும்.' : 'Create and edit local news stories, manage editorial workflows and news categories.' }}</p>
           <a routerLink="/admin/news">{{ i18n.language() === 'ta' ? 'செய்திகளை நிர்வகிக்கவும்' : 'Open news editorial desk' }}</a>
+          <a class="news-videos-link" routerLink="/admin/news/videos">{{ i18n.language() === 'ta' ? 'செய்தி காணொளிகள்' : 'News Videos' }}</a>
         </article>
         <article class="card col-12 col-md-6">
           <h2>{{ i18n.language() === 'ta' ? 'சேவை அடைவு' : 'Service directory' }}</h2>

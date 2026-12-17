@@ -11,12 +11,27 @@ test('builds unique canonical HTTPS URLs and preserves verified lastmod dates', 
   ]);
 
   assert.equal((xml.match(/<url>/g) ?? []).length, SITEMAP_URLS.length + 1);
-  assert.match(xml, /<loc>https:\/\/cdm360\.in\/services\/category\/hotels<\/loc>\n    <lastmod>2026-11-21<\/lastmod>/);
+  assert.match(
+    xml,
+    /<loc>https:\/\/cdm360\.in\/services\/category\/hotels<\/loc>\n    <lastmod>2026-11-21<\/lastmod>/,
+  );
   assert.doesNotMatch(xml, /<priority>|<changefreq>/);
 });
 
 test('XML-escapes text nodes', () => {
   assert.equal(escapeXmlText(`A&B <C> "D" 'E'`), 'A&amp;B &lt;C&gt; &quot;D&quot; &apos;E&apos;');
+});
+
+test('allows public News Videos collection and detail URLs', () => {
+  const xml = buildSitemapXml([
+    { path: '/news/videos' },
+    { path: '/news/videos/temple-festival-123e4567-e89b-42d3-a456-426614174000' },
+  ]);
+  assert.match(xml, /<loc>https:\/\/cdm360\.in\/news\/videos<\/loc>/);
+  assert.match(
+    xml,
+    /<loc>https:\/\/cdm360\.in\/news\/videos\/temple-festival-123e4567-e89b-42d3-a456-426614174000<\/loc>/,
+  );
 });
 
 test('rejects non-canonical and off-origin sitemap locations', () => {
