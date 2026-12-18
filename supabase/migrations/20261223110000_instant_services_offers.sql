@@ -49,14 +49,6 @@ create index ix_service_requests_customer on public.service_requests(customer_id
 create index ix_service_requests_active on public.service_requests(status, expires_at) where status in ('submitted','matching','provider_notified','accepted','in_progress');
 create index ix_service_requests_matching on public.service_requests(category_id, locality_id, status, created_at desc);
 alter table public.service_requests enable row level security;
-create policy "customers and admins read own service requests"
-  on public.service_requests for select to authenticated
-  using (
-    customer_id = (select auth.uid())
-    or exists (select 1 from public.service_request_dispatches d join public.service_providers p on p.id=d.provider_id
-      where d.request_id=service_requests.id and p.owner_user_id=(select auth.uid()))
-    or public.is_admin()
-  );
 grant select on public.service_requests to authenticated;
 
 create table public.service_request_dispatches (
@@ -76,6 +68,15 @@ create policy "providers read their dispatched requests"
   on public.service_request_dispatches for select to authenticated
   using (exists (select 1 from public.service_providers p where p.id = provider_id and p.owner_user_id = (select auth.uid())) or public.is_admin());
 grant select on public.service_request_dispatches to authenticated;
+
+create policy "customers and admins read own service requests"
+  on public.service_requests for select to authenticated
+  using (
+    customer_id = (select auth.uid())
+    or exists (select 1 from public.service_request_dispatches d join public.service_providers p on p.id=d.provider_id
+      where d.request_id=service_requests.id and p.owner_user_id=(select auth.uid()))
+    or public.is_admin()
+  );
 
 create table public.service_request_events (
   id uuid primary key default gen_random_uuid(),

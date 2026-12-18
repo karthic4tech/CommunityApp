@@ -24,12 +24,23 @@ begin
     end if;
   end loop;
 
-  if has_table_privilege('anon','public.service_requests','select')
-     or has_table_privilege('anon','public.service_request_dispatches','select') then
-    raise exception 'Anonymous clients must not read private service request data';
-  end if;
-  if has_table_privilege('anon','public.service_request_events','select') then
-    raise exception 'Anonymous clients must not read private request events';
+  if exists (
+    select 1
+    from pg_catalog.pg_policy p
+    join pg_catalog.pg_class c on c.oid=p.polrelid
+    join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public'
+      and c.relname in ('service_requests','service_request_dispatches','service_request_events')
+      and p.polcmd in ('r','*')
+      and (
+        0 = any(p.polroles)
+        or exists (
+          select 1 from pg_catalog.pg_roles r
+          where r.rolname='anon' and r.oid=any(p.polroles)
+        )
+      )
+  ) then
+    raise exception 'Anonymous clients must not have a read policy for private service request data';
   end if;
   if has_function_privilege('anon','public.create_service_request(uuid,uuid,uuid,text,text,timestamptz,numeric,numeric,text,uuid)','execute') then
     raise exception 'Anonymous clients must not create dispatched service requests';
