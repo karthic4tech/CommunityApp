@@ -115,14 +115,17 @@ import { AnalyticsService } from '../../core/services/analytics.service';
      .detail-view h1 { color:var(--cdm-navy); font-weight:760; }
      .detail-view h2 { color:var(--cdm-navy); margin-bottom:.75rem; }
      .detail-view .gallery { width:min(100%,760px); }
-     .detail-view .image { max-height:475px; }
+      .detail-view .image { max-height:475px; }
       .detail-view .image img { object-fit:contain; background:#fff; }
       .detail-view .description { display:block; overflow:visible; -webkit-line-clamp:unset; }
-     .actions { display:flex; flex-wrap:wrap; gap:.55rem; margin-top:.4rem; }
-     .actions a, .contact-trigger { display:inline-flex; flex-direction:column; justify-content:center; min-height:42px; padding:.5rem .7rem; border:1px solid var(--cdm-border); border-radius:9px; color:var(--cdm-navy); background:#fff; text-decoration:none; font:inherit; font-size:.8rem; font-weight:650; text-align:start; cursor:pointer; }
-      .actions a:hover, .contact-trigger:hover { border-color:var(--cdm-green); background:var(--cdm-green-soft); }
-      .actions a.map-location-action { flex-direction:row; align-items:center; gap:.45rem; border-color:var(--cdm-green); background:var(--cdm-green); color:#fff; }
-      .actions a.map-location-action:hover { border-color:var(--cdm-green); background:var(--cdm-green); filter:brightness(.92); }
+      .detail-view .gallery .image { border:1px solid #0d0759; }
+      .actions { display:flex; flex-wrap:wrap; gap:.55rem; margin-top:.4rem; }
+      .actions a, .contact-trigger { display:inline-flex; flex-direction:column; justify-content:center; min-height:42px; padding:.5rem .7rem; border:1px solid var(--cdm-border); border-radius:9px; color:var(--cdm-navy); background:#fff; text-decoration:none; font:inherit; font-size:.8rem; font-weight:650; text-align:start; cursor:pointer; }
+      .detail-view .actions .contact-trigger { border-color:#0d0759; background:#0d0759; color:#fff; }
+      .detail-view .actions .contact-trigger:hover { border-color:#08043f; background:#08043f; }
+       .actions a:hover, .contact-trigger:hover { border-color:var(--cdm-green); background:var(--cdm-green-soft); }
+       .detail-view .actions a.map-location-action { flex-direction:row; align-items:center; gap:.45rem; border-color:#0d0759; background:#0d0759; color:#fff; }
+       .detail-view .actions a.map-location-action:hover { border-color:#08043f; background:#08043f; }
      .contact-value { font-size:.8rem; font-weight:400; }
      .contact-dialog { width:min(92vw, 27rem); max-width:27rem; padding:1.25rem; border:1px solid var(--cdm-border); border-radius:14px; color:var(--cdm-navy); background:#fff; box-shadow:0 18px 55px rgb(0 32 80 / .22); }
      .contact-dialog::backdrop { background:rgb(0 32 80 / .48); }
