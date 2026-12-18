@@ -787,6 +787,7 @@ function isKnownSpaRoute(path) {
     return true;
   if (/^\/services\/[a-z0-9-]+(?:\/[a-z0-9-]+){0,2}$/.test(path)) return true;
   if (/^\/(?:providers|jobs|help|tourism)\/[a-z0-9-]+$/.test(path)) return true;
+  if (/^\/properties\/details\/[a-z0-9-]+$/.test(path)) return true;
   if (path === '/news' || /^\/news\/category\/[a-z0-9-]+$/.test(path)) return true;
   if (path === '/news/videos' || newsVideoSlugRoute(path)) return true;
   if (newsSlugRoute(path)) return true;

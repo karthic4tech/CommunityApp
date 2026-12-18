@@ -355,6 +355,21 @@ test('marks a homepage SPA fallback at a deep URL noindex until route metadata i
   }
 });
 
+test('recognizes property detail URLs as application routes when they use the SPA fallback', async () => {
+  const pageHtml = '<!doctype html><html><head><link rel="canonical" href="https://cdm360.in/"></head><body><h1>Home</h1></body></html>';
+  const fixture = setup({ pageHtml });
+  try {
+    const response = await worker.fetch(
+      new Request('https://cdm360.in/properties/details/1-bhk-house-for-rent-b9e352fe'),
+      fixture.env,
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+  } finally {
+    fixture.restore();
+  }
+});
+
 test('serves the homepage and valid public category routes without changing their response', async () => {
   const fixture = setup({
     pageHtml: (request) => {

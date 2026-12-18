@@ -17,7 +17,7 @@ function localDateTime(value: string | null): string {
 
 @Component({
   selector: 'app-admin-news-video-editor',
-  imports: [ReactiveFormsModule, RouterLink,  NewsVideoPlayerComponent],
+  imports: [ReactiveFormsModule, RouterLink,  NewsVideoPlayerCompoonent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="editor">
