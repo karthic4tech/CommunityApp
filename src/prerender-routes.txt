@@ -20,6 +20,7 @@
 /services/auto-rickshaw-service-f8cbfdb1
 /services/avr-lodge-55269109
 /services/beautician-f1ddb5c5
+/services/bismi-garlic-shop-9e6b6dd6
 /services/category/60th-wedding-anniversary
 /services/category/ambulance-services
 /services/category/appliance-repair
@@ -28,6 +29,7 @@
 /services/category/car-accessories
 /services/category/food-restaurant-services
 /services/category/funeral-death-related-services
+/services/category/groceries
 /services/category/hearse-transport
 /services/category/home-food-services
 /services/category/home-services
@@ -45,6 +47,7 @@
 /services/category/vehicle-mechanic-service
 /services/category/vehicle-services
 /services/category/wedding-decoration
+/services/category/wholesale-grocery-shops
 /services/electrician-c5eae1a9
 /services/electrician-d2874299
 /services/electronics-service-559ffc0f
@@ -54,6 +57,7 @@
 /services/food-restaurant-services/restaurants
 /services/franch-express-courier-9a1761ac
 /services/funeral-death-related-services/hearse-transport
+/services/groceries/wholesale-grocery-shops
 /services/hi-look-car-accessories-85ad9dd1
 /services/home-services/appliance-repair
 /services/home-services/refrigerator-repair

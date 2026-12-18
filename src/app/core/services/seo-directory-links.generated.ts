@@ -42,6 +42,11 @@ export const SEO_DIRECTORY_LINKS: readonly SeoDirectoryLink[] = [
     "nameTamil": "இறுதிச் சடங்கு சேவைகள்"
   },
   {
+    "path": "/services/category/groceries",
+    "nameEnglish": "Groceries",
+    "nameTamil": "மளிகை"
+  },
+  {
     "path": "/services/funeral-death-related-services/hearse-transport",
     "nameEnglish": "Hearse / Dead Body Transport",
     "nameTamil": "இறந்த உடல் எடுத்துச் செல்லும் வாகனம்"
@@ -125,5 +130,10 @@ export const SEO_DIRECTORY_LINKS: readonly SeoDirectoryLink[] = [
     "path": "/services/marriage-services/wedding-decoration",
     "nameEnglish": "Wedding Decoration",
     "nameTamil": "திருமண அலங்காரம்"
+  },
+  {
+    "path": "/services/groceries/wholesale-grocery-shops",
+    "nameEnglish": "Wholesale Grocery Shops",
+    "nameTamil": "மொத்த விற்பனை மளிகைக் கடைகள்"
   }
 ];
