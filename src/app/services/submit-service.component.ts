@@ -1870,6 +1870,21 @@ export class SubmitServiceComponent implements OnInit {
       const id = this.route.snapshot.paramMap.get('id');
       const verifiedPhone = this.auth.phoneVerified() ? (this.auth.user()?.phone ?? '') : '';
       if (!id) {
+        const requestedCategoryId = this.route.snapshot.queryParamMap.get('categoryId') ?? '';
+        const categoryPath = requestedCategoryId
+          ? findCategoryPathById(this.categories.categories(), requestedCategoryId)
+          : undefined;
+        if (categoryPath?.length) {
+          const parent = categoryPath[0];
+          const selectedCategory = categoryPath.at(-1);
+          if (selectedCategory) {
+            this.selectedParentSlug.set(parent.slug);
+            this.form.patchValue({
+              parent_slug: parent.slug,
+              category_id: selectedCategory.id,
+            });
+          }
+        }
         this.form.controls.phone.setValue(
           verifiedPhone.replace(/^\+91/, '').replace(/\D/g, '').slice(-10),
         );

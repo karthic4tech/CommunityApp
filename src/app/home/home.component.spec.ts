@@ -54,10 +54,8 @@ describe('Home and Services navigation', () => {
     expect(element.querySelector<HTMLAnchorElement>('.main-nav a[href="/essential-services"]')).not.toBeNull();
     expect(element.querySelector<HTMLAnchorElement>('.main-nav a[href="/jobs"]')?.textContent).toContain('Jobs');
     expect(element.querySelector<HTMLAnchorElement>('.main-nav a[href="/tourism"]')?.textContent).toContain('Tourism');
-    expect(element.querySelector<HTMLAnchorElement>('.main-nav a[href="/services"]')).not.toBeNull();
-    element.querySelector<HTMLAnchorElement>('.main-nav a[href="/services"]')!.click();
-    await harness.fixture.whenStable();
-    harness.detectChanges();
+    expect(element.querySelector<HTMLAnchorElement>('.main-nav a[href="/services"]')).toBeNull();
+    await harness.navigateByUrl('/services');
     expect(TestBed.inject(Router).url).toBe('/services');
     expect(element.querySelector('app-all-services h1')?.textContent).toContain('Explore Services Across Your Community');
     await harness.navigateByUrl('/');

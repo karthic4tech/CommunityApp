@@ -264,6 +264,24 @@ test('serves an eligible published detail only after a live RLS-backed status ch
   }
 });
 
+test('falls back to a clean client-rendered shell when a live detail conflicts with stale prerender data', async () => {
+  const otherListing = { ...listing, id: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb' };
+  const fixture = setup({
+    pageHtml: htmlWithState({ 'cdm360.public:listing-slug:old-listing': otherListing }),
+  });
+  try {
+    const response = await worker.fetch(new Request('https://cdm360.in/services/viji-auto-rickshaw-aaaaaaaa'), fixture.env);
+    const body = await response.text();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+    assert.match(body, /<app-root><\/app-root>/);
+    assert.doesNotMatch(body, /Public listing|old-listing|Page content is being refreshed/);
+    assert.match(body, /rel="canonical" href="https:\/\/cdm360\.in\/services\/viji-auto-rickshaw-aaaaaaaa"/);
+  } finally {
+    fixture.restore();
+  }
+});
+
 test('serves an eligible provider-id route when prerendered state matches the live listing', async () => {
   const state = { 'cdm360.public:listing-id:aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa': listing };
   const fixture = setup({ pageHtml: htmlWithState(state) });
@@ -449,14 +467,16 @@ test('fails closed when the publication status service cannot be verified', asyn
   }
 });
 
-test('does not serve an aggregate prerender containing a now-unpublished listing', async () => {
+test('falls back to a clean client-rendered shell when aggregate prerender contains an unpublished listing', async () => {
   const pageHtml = htmlWithState({ 'cdm360.public:directory-search:all:all:0': { listings: [listing] } });
   const fixture = setup({ listings: [], pageHtml });
   try {
     const response = await worker.fetch(new Request('https://cdm360.in/'), fixture.env);
-    assert.equal(response.status, 503);
-    assert.equal(response.headers.get('x-cdm-diagnostic-code'), 'SEO-AGGREGATE-PUBLICATION-MISMATCH-503');
-    assert.doesNotMatch(await response.text(), /Public listing/);
+    const body = await response.text();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+    assert.match(body, /<app-root><\/app-root>/);
+    assert.doesNotMatch(body, /Public listing/);
   } finally {
     fixture.restore();
   }
@@ -592,7 +612,8 @@ test('batches large listing verification requests', async () => {
   const fixture = setup({ pageHtml: htmlWithState({ entries }) });
   try {
     const result = await worker.fetch(new Request('https://cdm360.in/'), fixture.env);
-    assert.equal(result.status, 503);
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get('x-robots-tag'), 'noindex, follow');
     assert.deepEqual(fixture.requests.map(({ url }) => url.searchParams.get('id')?.slice(4, -1).split(',').length), [100, 5]);
     assert.ok(fixture.requests.every(({ url }) => url.toString().length < 7_500));
   } finally {

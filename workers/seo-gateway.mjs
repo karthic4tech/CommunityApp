@@ -774,6 +774,20 @@ function hasHomepageCanonical(html) {
   );
 }
 
+function clientRenderedFallback(html, path) {
+  const safeHtml = html
+    .replace(
+      /<script\b(?=[^>]*\bid=["']ng-state["'])[^>]*>[\s\S]*?<\/script>/gi,
+      '',
+    )
+    .replace(/<app-root\b[^>]*>[\s\S]*?<\/app-root>/i, '<app-root></app-root>')
+    .replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, '<title>CDM 360 | Community Directory</title>')
+    .replace(/<link\b(?=[^>]*\brel=["']canonical["'])[^>]*>/gi, '')
+    .replace(/<meta\b(?=[^>]*\bname=["'](?:description|robots)["'])[^>]*>/gi, '');
+  const metadata = `<meta name="description" content="Explore verified local services on CDM 360."><meta name="robots" content="noindex, follow"><link rel="canonical" href="${SITE_ORIGIN}${path}">`;
+  return safeHtml.replace(/<\/head>/i, `${metadata}</head>`);
+}
+
 function isKnownSpaRoute(path) {
   if (STATIC_PATHS.includes(path) || path === '/index.html') return true;
   if (path === '/beta' || path === '/community-hub') return true;
@@ -805,16 +819,17 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
   const contentType = responseFromAssets.headers.get('content-type') ?? '';
   if (!contentType.toLowerCase().includes('text/html')) return responseFromAssets;
 
-  const html = await responseFromAssets.text();
-  const parsed = listingState(html, request, path);
+  let html = await responseFromAssets.text();
+  let parsed = listingState(html, request, path);
   const route = detailRoute(path);
   const newsSlug = newsSlugRoute(path);
   const newsVideoSlug = newsVideoSlugRoute(path);
   const newsCategorySlug = /^\/news\/category\/([a-z0-9-]+)$/.exec(path)?.[1] ?? null;
+  let usedClientFallback = false;
   const listingLinkPresent =
     /href=["']\/services\/[a-z0-9-]+-[a-f0-9]{8}(?:[/?#"])/i.test(html) ||
     /href=["']\/providers\/[0-9a-f]{8}-[0-9a-f-]{27}(?:[/?#"])/i.test(html);
-  if (!parsed.valid || (listingLinkPresent && !parsed.foundState)) {
+  if (!parsed.valid || (listingLinkPresent && !parsed.foundState && !route)) {
     const diagnosticCode = 'SEO-HTML-STATE-503';
     logDiagnostic(diagnosticCode, request, path);
     return response('Page data could not be safely verified.', 503, undefined, diagnosticCode);
@@ -851,7 +866,10 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
     if (route) {
       const published = await publishedDetail(env, route, request);
       if (!published) return response('Not found.', 404);
-      if (parsed.ids.length && !parsed.ids.includes(published.id)) {
+      if (
+        (parsed.ids.length && !parsed.ids.includes(published.id))
+        || (listingLinkPresent && !parsed.foundState)
+      ) {
         // Provider-ID URLs are legacy aliases. If their static asset is stale
         // or the SPA fallback supplied unrelated listing state, use the
         // canonical slug asset only after the live RLS-backed check above.
@@ -890,9 +908,9 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
             canonicalUrl.pathname,
           );
         }
-        const diagnosticCode = 'SEO-DETAIL-STATE-MISMATCH-503';
-        logDiagnostic(diagnosticCode, request, path, parsed.ids.length);
-        return response('Page content is being refreshed.', 503, undefined, diagnosticCode);
+        html = clientRenderedFallback(html, path);
+        parsed = { ids: [], foundState: false, valid: true };
+        usedClientFallback = true;
       }
     }
 
@@ -901,9 +919,9 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
       const ids = new Set(currentlyPublished.map((listing) => listing.id));
       if (parsed.ids.some((id) => !ids.has(id))) {
         if (route) return response('Not found.', 404);
-        const diagnosticCode = 'SEO-AGGREGATE-PUBLICATION-MISMATCH-503';
-        logDiagnostic(diagnosticCode, request, path, parsed.ids.length);
-        return response('Page content is being refreshed.', 503, undefined, diagnosticCode);
+        html = clientRenderedFallback(html, path);
+        parsed = { ids: [], foundState: false, valid: true };
+        usedClientFallback = true;
       }
     }
   } catch (error) {
@@ -957,6 +975,7 @@ async function validateRenderedHtml(env, request, responseFromAssets, path) {
     // URL while Angular has not yet corrected its route-specific metadata.
     headers.set('X-Robots-Tag', 'noindex, follow');
   }
+  if (usedClientFallback) headers.set('X-Robots-Tag', 'noindex, follow');
   return new Response(request.method === 'HEAD' ? null : html, {
     status: responseFromAssets.status,
     statusText: responseFromAssets.statusText,

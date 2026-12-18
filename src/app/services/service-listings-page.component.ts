@@ -55,7 +55,10 @@ interface CategorySelection {
               </div>
             }
           </div>
-          <a class="post-job-button" routerLink="/jobs/submit"><i class="bi bi-plus-circle" aria-hidden="true"></i>{{ i18n.language() === 'ta' ? 'புதிய வேலை இடுகையிடவும்' : 'Post New Job' }}</a>
+          <nav class="listing-page-actions" [attr.aria-label]="i18n.language() === 'ta' ? 'சேவை வழங்குநர் இணைப்புகள்' : 'Provider actions'">
+            <a class="post-job-button" routerLink="/services/submit" [queryParams]="{ categoryId: selected.subcategory.id }"><i class="bi bi-plus-circle" aria-hidden="true"></i>{{ i18n.language() === 'ta' ? 'வணிகத்தைச் சேர்க்கவும்' : 'Add Business' }}</a>
+            <a class="post-job-button" routerLink="/jobs/submit" [queryParams]="{ serviceCategory: selected.subcategory.slug, serviceCategoryName: selected.subcategory.nameEnglish }"><i class="bi bi-plus-circle" aria-hidden="true"></i>{{ i18n.language() === 'ta' ? 'புதிய வேலை இடுகையிடவும்' : 'Post New Job' }}</a>
+          </nav>
         </header>
         <app-listing-directory [category]="selected.subcategory" (listingsChange)="onListingsChange($event)" />
       } @else {
@@ -73,6 +76,7 @@ interface CategorySelection {
     .breadcrumbs a, .state-link { color:var(--cdm-royal-blue); }
     .listing-page-heading { display:flex; align-items:center; justify-content:space-between; gap:1.25rem; padding:clamp(1.25rem,3vw,2rem); border:1px solid var(--cdm-border); border-radius:16px; background:#fff; }
     .heading-copy { min-width:0; }
+    .listing-page-actions { display:flex; flex:none; flex-wrap:wrap; justify-content:flex-end; gap:.65rem; }
     .post-job-button { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:44px; flex:none; padding:.65rem .9rem; border-radius:9px; background:var(--cdm-btn-primary); color:var(--cdm-white); font-weight:750; text-decoration:none; white-space:nowrap; }
     .post-job-button:hover { background:var(--cdm-navy); color:var(--cdm-white); }
     .eyebrow { margin:0 0 .4rem; color:var(--cdm-royal-blue); font-size:.72rem; font-weight:800; letter-spacing:.12em; }
@@ -86,7 +90,7 @@ interface CategorySelection {
     .state-link { display:inline-flex; align-items:center; min-height:44px; margin-top:1rem; }
     button { min-height:44px; border:1px solid var(--cdm-btn-primary); border-radius:9px; background:var(--cdm-btn-primary); color:var(--cdm-white); padding:.65rem .9rem; font:inherit; font-weight:700; cursor:pointer; }
      button:focus-visible,a:focus-visible { outline:3px solid color-mix(in srgb, var(--cdm-btn-primary) 31%, transparent); outline-offset:3px; }
-     @media (max-width:600px) { .listing-page-heading { align-items:stretch; flex-direction:column; } .post-job-button { width:100%; } }
+      @media (max-width:600px) { .listing-page-heading { align-items:stretch; flex-direction:column; } .listing-page-actions { flex-direction:column; } .post-job-button { width:100%; } }
   `,
 })
 export class ServiceListingsPageComponent implements OnInit {
