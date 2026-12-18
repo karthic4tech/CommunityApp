@@ -112,9 +112,10 @@ import { AnalyticsService } from '../../core/services/analytics.service';
       .horizontal-view h3 { grid-area:title; margin:0; }.horizontal-view .provider { grid-area:provider; margin:0; }.horizontal-view .category-label { grid-area:category; margin:0; }.horizontal-view .verified { grid-area:verified; margin:0; }.horizontal-view .horizontal-media,.horizontal-view .image-placeholder { grid-area:image; align-self:start; width:100%; min-width:0; margin:0; }.horizontal-view .image { width:100%; aspect-ratio:4/5; margin:0; }.horizontal-view .image-placeholder { min-height:150px; }.horizontal-view .description { grid-area:description; margin:.1rem 0; line-height:1.45; -webkit-line-clamp:3; }.horizontal-view .places,.horizontal-view>p:not(.provider):not(.description) { grid-area:places; margin:.1rem 0; font-size:.78rem; line-height:1.4; }.horizontal-view .places { padding-left:1rem; }.horizontal-view .actions { grid-area:actions; margin:0; }.horizontal-view .actions a,.horizontal-view .contact-trigger { min-height:38px; padding:.4rem .55rem; font-size:.74rem; }
       @media(max-width:420px) { .horizontal-view { grid-template-columns:105px minmax(0,1fr); gap:.3rem .6rem; }.horizontal-view .image-placeholder { min-height:125px; }.horizontal-view .category-label { font-size:.66rem; } }
       .detail-view { padding:clamp(1.1rem,3vw,1.75rem); border-radius:16px; }
-     .detail-view h1 { color:var(--cdm-navy); font-weight:760; }
-     .detail-view h2 { color:var(--cdm-navy); margin-bottom:.75rem; }
-     .detail-view .gallery { width:min(100%,760px); }
+      .detail-view h1 { color:var(--cdm-navy); font-weight:760; }
+      .detail-view h2 { color:var(--cdm-navy); margin-bottom:.75rem; }
+      .detail-view p, .detail-view .places { color:#0d0759; }
+      .detail-view .gallery { width:min(100%,760px); }
       .detail-view .image { max-height:475px; }
       .detail-view .image img { object-fit:contain; background:#fff; }
       .detail-view .description { display:block; overflow:visible; -webkit-line-clamp:unset; }
