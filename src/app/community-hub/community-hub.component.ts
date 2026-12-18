@@ -34,6 +34,7 @@ const CATEGORY_ICON_STYLES: Readonly<Record<string, { icon: string; color: strin
 };
 const FALLBACK_CATEGORY_ICON = { icon: 'bi-grid', color: '#0755b8', background: '#eaf2f8' } as const;
 const CATEGORY_IMAGE_MAP: Readonly<Record<string, string>> = {
+  'wholesale-grocery-shops': 'wholesale-grocery-shops.jpg',
   'ac-refrigeration': 'ac-repair.jpg',
   'ro-water-purifier': 'water-purifier.jpg',
   carpenter: 'carpenter.jpg',
@@ -317,7 +318,7 @@ export class CommunityHubComponent implements OnInit, OnDestroy {
   protected categoryIcon(category: ServiceCategory) { return CATEGORY_ICON_STYLES[category.slug] ?? FALLBACK_CATEGORY_ICON; }
   protected collectionImage(_collectionIndex: number, item: ServiceCategory): string | null {
     const filename = CATEGORY_IMAGE_MAP[item.slug];
-    return filename ? `/assets/images/community-categories/${filename}` : null;
+    return filename ? filename.startsWith('/') ? filename : `/assets/images/community-categories/${filename}` : null;
   }
   protected toggleVoice(): void { if (this.voiceState() === 'listening') { this.recognition?.stop(); return; } const browser = globalThis as typeof globalThis & { SpeechRecognition?: SpeechRecognitionConstructor; webkitSpeechRecognition?: SpeechRecognitionConstructor }; const Constructor = browser.SpeechRecognition ?? browser.webkitSpeechRecognition; if (!Constructor) { this.voiceState.set('unsupported'); return; } const recognition = new Constructor(); recognition.lang = this.i18n.language() === 'ta' ? 'ta-IN' : 'en-IN'; recognition.interimResults = false; recognition.continuous = false; recognition.onresult = event => { const text = Array.from({ length: event.results.length }, (_, index) => event.results[index][0]?.transcript ?? '').join(' ').trim(); if (text) this.query.set(text); this.voiceState.set('idle'); }; recognition.onerror = event => { this.voiceState.set(event.error === 'not-allowed' ? 'permission_denied' : 'error'); this.recognition = null; }; recognition.onend = () => { this.recognition = null; if (this.voiceState() === 'listening') this.voiceState.set('idle'); }; this.recognition = recognition; try { recognition.start(); this.voiceState.set('listening'); } catch { this.voiceState.set('error'); this.recognition = null; } }
   protected voiceLabel(): string { return this.voiceState() === 'listening' ? 'Stop voice search' : 'Start voice search'; }
