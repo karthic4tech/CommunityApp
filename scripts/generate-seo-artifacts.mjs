@@ -12,7 +12,7 @@ const staticRoutes = [
   ...ADDITIONAL_SEO_PATHS,
 ];
 const nonIndexablePrerenderRoutes = ['/admin/login'];
-const publicRoutePath = /^\/(?:tourism|services|providers|businesses|essential-services|jobs|news)(?:\/[a-z0-9-]+)*$/;
+const publicRoutePath = /^\/(?:tourism|services|providers|businesses|essential-services|jobs|offers|instant-services|news)(?:\/[a-z0-9-]+)*$/;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const listingSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-f0-9]{8}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

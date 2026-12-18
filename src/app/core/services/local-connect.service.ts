@@ -110,6 +110,11 @@ export class LocalConnectService {
     if (error) throw new Error('This request is no longer available to accept.');
   }
 
+  async declineRequest(id: string): Promise<void> {
+    const { error } = await this.supabase.client.rpc('decline_service_request', { _request_id: id });
+    if (error) throw new Error('Unable to decline this request.');
+  }
+
   async updateAssignedRequest(id: string, status: 'in_progress' | 'completed'): Promise<void> {
     const { error } = await this.supabase.client.rpc('provider_update_service_request', {
       _request_id: id, _next_status: status,

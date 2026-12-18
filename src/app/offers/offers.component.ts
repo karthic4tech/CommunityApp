@@ -77,7 +77,7 @@ export class OffersComponent implements OnInit {
         <p class="disclaimer wide">Do not advertise regulated or prohibited products. Do not claim price savings unless the comparison price is genuine. Offers are for discovery and contact only; no checkout or inventory guarantee is provided.</p>
         <button class="button wide" type="submit" [disabled]="saving()">{{saving()?'Saving…':'Save draft'}}</button>
       </form>
-      <section class="my-offers"><h2>Your offers</h2>@if(loading()){<p role="status">Loading…</p>}@for(offer of mine();track offer.id){<article><div><strong>{{offer.title_en||offer.title_ta}}</strong><span>{{offer.status}} · ends {{offer.ends_at|date:'mediumDate'}}</span></div>@if(['draft','rejected'].includes(offer.status)){<button type="button" (click)="submitOffer(offer.id)">Submit for review</button>}</article>}@if(!loading()&&!mine().length){<p>No offers yet.</p>}</section>
+      <section class="my-offers"><h2>Your offers</h2>@if(loading()){<p role="status">Loading…</p>}@for(offer of mine();track offer.id){<article><div><strong>{{offer.title_en||offer.title_ta}}</strong><span>{{offer.status}} · ends {{offer.ends_at|date:'mediumDate'}}</span></div>@if(['draft','rejected'].includes(offer.status)){<button type="button" (click)="submitOffer(offer.id)">Submit for review</button>}@if(['active','approved'].includes(offer.status)){<button type="button" (click)="pauseOffer(offer.id,true)">Pause offer</button>}@if(offer.status==='paused'){<button type="button" (click)="pauseOffer(offer.id,false)">Resume for review</button>}</article>}@if(!loading()&&!mine().length){<p>No offers yet.</p>}</section>
     </main>
   `,
   styles: [`
@@ -121,6 +121,7 @@ export class BusinessOffersComponent implements OnInit {
     finally{this.saving.set(false);}
   }
   protected async submitOffer(id:string):Promise<void>{this.saving.set(true);try{await this.service.submitOffer(id);this.mine.set(await this.service.myBusinessOffers());}catch(error){this.error.set(error instanceof Error?error.message:'Unable to submit offer.');}finally{this.saving.set(false);}}
+  protected async pauseOffer(id:string,paused:boolean):Promise<void>{this.saving.set(true);try{await this.service.setOfferPaused(id,paused);this.mine.set(await this.service.myBusinessOffers());}catch(error){this.error.set(error instanceof Error?error.message:'Unable to update offer.');}finally{this.saving.set(false);}}
 }
 
 @Component({
