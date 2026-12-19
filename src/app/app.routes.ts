@@ -136,6 +136,14 @@ export const routes: Routes = [
           import('./admin/admin-users.component').then((m) => m.AdminUsersComponent),
       },
       {
+        path: 'admin/service-requests',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./admin/admin-service-requests.component').then(
+            (m) => m.AdminServiceRequestsComponent,
+          ),
+      },
+      {
         path: 'admin',
         canActivate: [adminGuard],
         loadComponent: () =>

@@ -21,6 +21,7 @@ export interface ServiceRequestRow {
   subcategory_id: string | null;
   locality_id: string;
   description: string;
+  customer_phone?: string;
   urgency: 'asap' | 'today' | 'scheduled';
   status: string;
   assigned_provider_id: string | null;
@@ -74,13 +75,14 @@ export class LocalConnectService {
 
   async createRequest(input: {
     categoryId: string; subcategoryId: string | null; localityId: string;
-    description: string; urgency: 'asap' | 'today' | 'scheduled';
+    description: string; contactPhone: string; urgency: 'asap' | 'today' | 'scheduled';
     preferredAt: string | null; budgetMin: number | null; budgetMax: number | null;
   }): Promise<string> {
-    if (!this.auth.user()?.id) throw new Error('Sign in and verify your phone number to submit a service request.');
+    if (!this.auth.user()?.id) throw new Error('Sign in to submit a service request.');
     const { data, error } = await this.supabase.client.rpc('create_service_request', {
       _category_id: input.categoryId, _subcategory_id: input.subcategoryId,
       _locality_id: input.localityId, _description: input.description.trim(),
+      _customer_phone: input.contactPhone,
       _urgency: input.urgency, _preferred_at: input.preferredAt,
       _budget_min: input.budgetMin, _budget_max: input.budgetMax,
       _contact_preference: 'phone', _idempotency_key: crypto.randomUUID(),

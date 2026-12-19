@@ -91,6 +91,11 @@ import { AdminReviewService } from '../core/services/admin-review.service';
           <a routerLink="/admin/contact-requests">View contact requests</a>
         </article>
         <article class="card col-12 col-md-6">
+          <h2>Instant service requests</h2>
+          <p>Review service enquiries submitted by customers and check their status.</p>
+          <a routerLink="/admin/service-requests">View service requests</a>
+        </article>
+        <article class="card col-12 col-md-6">
           <h2>Marketplace</h2>
           <p>Moderate product advertisements and reports, and manage the local marketplace catalogue.</p>
           <a routerLink="/admin/marketplace">Manage marketplace</a>

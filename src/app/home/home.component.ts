@@ -102,12 +102,12 @@ const SERVICE_HIGHLIGHTS: readonly ServiceHighlight[] = [
         </div>
       </div>
        <nav class="main-nav container-xl" [attr.aria-label]="i18n.language() === 'ta' ? 'முதன்மை வழிசெலுத்தல்' : 'Main navigation'">
-           <a routerLink="/" routerLinkActive="nav-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page"><i class="bi bi-house-door" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'முகப்பு' : 'Home' }}</span></a>
-           <a routerLink="/tourism" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-airplane" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'சுற்றுலா' : 'Tourism' }}</span></a>
-             <a routerLink="/essential-services" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-lightning-charge" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'முக்கிய சேவைகள்' : 'Core Services' }}</span></a>
-           <a routerLink="/jobs" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-briefcase" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'வேலைகள்' : 'Jobs' }}</span></a>
-            <a routerLink="/instant-services" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-lightning-charge" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'உடனடி சேவை' : 'Request Service' }}</span></a>
-            <a routerLink="/offers" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-tags" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'இன்றைய சலுகைகள்' : 'Today’s Offers' }}</span></a>
+            <a routerLink="/" routerLinkActive="nav-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page"><i class="bi bi-house-door" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'முகப்பு' : 'Home' }}</span></a>
+            <a routerLink="/tourism" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-airplane" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'சுற்றுலா' : 'Tourism' }}</span></a>
+             <a routerLink="/instant-services" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-lightning-charge" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'உடனடி சேவை' : 'Request Service' }}</span></a>
+              <a routerLink="/essential-services" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-lightning-charge" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'முக்கிய சேவைகள்' : 'Core Services' }}</span></a>
+            <a routerLink="/jobs" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-briefcase" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'வேலைகள்' : 'Jobs' }}</span></a>
+             <a routerLink="/offers" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-tags" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'இன்றைய சலுகைகள்' : 'Today’s Offers' }}</span></a>
           <a routerLink="/marketplace" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-shop-window" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'சந்தை' : 'Marketplace' }}</span></a>
           <a routerLink="/properties" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-buildings" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'வீடு / நிலம்' : 'Properties' }}</span></a>
           <a routerLink="/news" routerLinkActive="nav-active" ariaCurrentWhenActive="page"><i class="bi bi-newspaper" aria-hidden="true"></i><span>{{ i18n.language() === 'ta' ? 'சிதம்பரம் இன்று' : 'Local News' }}</span></a>
